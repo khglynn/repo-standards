@@ -56,6 +56,16 @@
 # stops it even when it was already there. A real finding gets `dependabot-osv-flagged`
 # and a comment naming each advisory; a scan that could not run gets
 # `dependabot-needs-human`. Neither merges.
+#
+# LABELS GO THROUGH THE REST API, NOT `gh pr edit` (2026-12-04): on the self-hosted runner,
+# from 2026-11-19, `gh pr edit` asked GitHub's GraphQL for the PR's Projects (classic) cards
+# and GitHub answered with an error ("Projects (classic) is being deprecated"), so every
+# label call failed, the failure step's own label failed too, and every Dependabot PR in
+# eachie sat red and unlabelled for two weeks. The bug keeps coming back across gh releases
+# (cli/cli#11983, #12320, #13069, #14598, #14622), so this file adds and removes labels with
+# `gh api repos/$REPO/issues/$PR_NUMBER/labels`, which never touches projects, and gathers
+# paginated reads with `jq -s` rather than gh's --slurp (step 4). Keep both so: they work on
+# any gh a runner happens to have.
 
 name: dependabot-automerge (reusable)
 
@@ -213,6 +223,7 @@ jobs:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       REPO: ${{ github.repository }}
       PR_URL: ${{ github.event.pull_request.html_url }}
+      PR_NUMBER: ${{ github.event.pull_request.number }}
       HEAD_SHA: ${{ github.event.pull_request.head.sha }}
       BASE_BRANCH: ${{ github.event.pull_request.base.ref }}
       IN_MERGE_PATCH: ${{ inputs.merge-patch }}
@@ -245,6 +256,9 @@ jobs:
       - name: Check the inputs make sense
         run: |
           set -euo pipefail
+          # Which gh this runner has: a self-hosted runner keeps whatever was installed, and
+          # this workflow broke on one for two weeks with nothing saying why (header note).
+          echo "gh on this runner: $(gh --version 2>&1 | head -1)"
           # Fail CLOSED on a malformed switch. `require-ci` is the single protection the
           # whole design rests on, so anything that is not literally true/false is a bug we
           # want to see, never a silent "merge with no tests".
@@ -420,7 +434,7 @@ jobs:
             disallowed) label="$LABEL_OPTED_OUT" ; why="contains an update tier this repo has opted out of auto-merging (see the caller stub's inputs)." ;;
             *)          label="$LABEL_UNPARSED" ; why="produced an unexpected verdict: $VERDICT" ;;
           esac
-          gh pr edit "$PR_URL" --add-label "$label"
+          gh api -X POST "repos/$REPO/issues/$PR_NUMBER/labels" -f "labels[]=$label" > /dev/null
           echo "labelled '$label' and stopped: this PR $why"
           echo "dependencies: ${SUMMARY:-none}"
 
@@ -460,16 +474,22 @@ jobs:
           checks_json='[]'
           unreadable=false
 
-          # --paginate --slurp: the endpoint returns 30 rules a page, and a required check
-          # on page two would read as "no gate" (fail-closed, but wrong). Same fix as
-          # bin/enroll and bin/audit got on 2026-09-14; .[][] flattens the pages.
-          if rules=$(gh api --paginate --slurp "repos/$REPO/rules/branches/$base_esc?per_page=100" 2>/dev/null); then
-            checks_json=$(printf '%s' "$rules" | jq -c '
+          # --paginate: the endpoint returns 30 rules a page, and a required check on page
+          # two would read as "no gate" (fail-closed, but wrong). Same fix as bin/enroll
+          # and bin/audit got on 2026-09-14. `jq -s` gathers the pages (one array each)
+          # and .[][] flattens them. gh's own --slurp did this until 2026-12-04, but it is
+          # missing from older gh builds; on the self-hosted runner this read failed on
+          # every PR from 2026-11-19 (eachie), so a repo WITH a ruleset read as "unknown
+          # gate". The error was thrown away, so --slurp is the likeliest cause, not a proven one.
+          if rules=$(gh api --paginate "repos/$REPO/rules/branches/$base_esc?per_page=100" 2> "$RUNNER_TEMP/rules.err"); then
+            checks_json=$(printf '%s' "$rules" | jq -sc '
               [.[][] | select(.type == "required_status_checks")
                      | .parameters.required_status_checks[]?.context] | unique')
             checks=$(jq -r 'join(",")' <<< "$checks_json")
           else
-            echo "note: could not read rulesets for $BASE_BRANCH (permissions or none configured)"
+            # Say WHY: until 2026-12-04 the error went to /dev/null, and two weeks of
+            # "could not read rulesets" lines gave nobody a cause to fix.
+            echo "note: could not read rulesets for $BASE_BRANCH: $(head -c 300 "$RUNNER_TEMP/rules.err" | tr '\n' ' ')"
           fi
 
           if [ -z "$checks" ]; then
@@ -518,7 +538,7 @@ jobs:
         if: steps.gate.outputs.ok == 'false' && steps.gate.outputs.unreadable == 'true'
         run: |
           set -euo pipefail
-          gh pr edit "$PR_URL" --add-label "$LABEL_UNPARSED"
+          gh api -X POST "repos/$REPO/issues/$PR_NUMBER/labels" -f "labels[]=$LABEL_UNPARSED" > /dev/null
           echo "::warning title=Branch protection unreadable::GITHUB_TOKEN is not a repo admin, so classic branch protection on $BASE_BRANCH could not be read. Migrate this repo to a ruleset (bin/enroll --ci-check) — those are readable without admin."
           echo "stopped WITHOUT enabling auto-merge: the gate on $BASE_BRANCH is unknown, not absent"
 
@@ -526,7 +546,7 @@ jobs:
         if: steps.gate.outputs.ok == 'false' && steps.gate.outputs.unreadable != 'true'
         run: |
           set -euo pipefail
-          gh pr edit "$PR_URL" --add-label "$LABEL_NO_CI"
+          gh api -X POST "repos/$REPO/issues/$PR_NUMBER/labels" -f "labels[]=$LABEL_NO_CI" > /dev/null
 
           # One comment, ever. Re-commenting on every `synchronize` event would bury the PR
           # under identical notes; the HTML marker is how we recognise our own past comment.
@@ -587,7 +607,6 @@ jobs:
         id: osv
         if: steps.gate.outputs.ok == 'true'
         env:
-          PR_NUMBER: ${{ github.event.pull_request.number }}
           # Pinned by version AND checksum, the way fetch-metadata is pinned by SHA. v2.7.0
           # (published 2026-10-12), not v2.7.1 (2026-11-09): the same 7-day soak the updates
           # themselves get. The checksum is the osv-scanner_linux_amd64 line of the release's
@@ -637,9 +656,9 @@ jobs:
                   # No apostrophes in this program: it sits inside single quotes.
                   as: (if .filename | scannable then null else "requirements.txt" end) }
               | .safe = ((.path | safe) and (.base == null or (.base | safe))) ]'
-          files=$(timeout 60 gh api --paginate --slurp "repos/$REPO/pulls/$PR_NUMBER/files?per_page=100") \
+          files=$(timeout 60 gh api --paginate "repos/$REPO/pulls/$PR_NUMBER/files?per_page=100") \
             || unread "could not list the files this PR changed"
-          targets=$(jq -c "$OSV_FILES_JQ" <<< "$files") || unread "could not read the PR's file list"
+          targets=$(jq -sc "$OSV_FILES_JQ" <<< "$files") || unread "could not read the PR's file list"
           if jq -e 'any(.[]; .safe | not)' <<< "$targets" > /dev/null; then
             unread "a changed lockfile has a path this step will not write to disk"
           fi
@@ -742,7 +761,7 @@ jobs:
             labels=$(timeout 60 gh pr view "$PR_URL" --json labels --jq '.labels[].name' 2>/dev/null)
             for stale in "$LABEL_OSV" "$LABEL_UNPARSED"; do
               if grep -qxF "$stale" <<< "$labels"; then
-                timeout 60 gh pr edit "$PR_URL" --remove-label "$stale" > /dev/null \
+                timeout 60 gh api -X DELETE "repos/$REPO/issues/$PR_NUMBER/labels/$(jq -rn --arg l "$stale" '$l|@uri')" > /dev/null \
                   && echo "removed '$stale': it described an earlier run"
               fi
             done
@@ -763,7 +782,7 @@ jobs:
           FINDINGS: ${{ steps.osv.outputs.findings }}
         run: |
           set -euo pipefail
-          gh pr edit "$PR_URL" --add-label "$LABEL_OSV"
+          gh api -X POST "repos/$REPO/issues/$PR_NUMBER/labels" -f "labels[]=$LABEL_OSV" > /dev/null
           # Step 1b already took off an earlier head's queue; this is the second look, in
           # case something queued one since. If this fails the run goes red, on purpose.
           if [ "$(gh pr view "$PR_URL" --json autoMergeRequest --jq '.autoMergeRequest != null')" = "true" ]; then
@@ -806,7 +825,7 @@ jobs:
         if: steps.osv.outputs.verdict == 'unread'
         run: |
           set -euo pipefail
-          gh pr edit "$PR_URL" --add-label "$LABEL_UNPARSED"
+          gh api -X POST "repos/$REPO/issues/$PR_NUMBER/labels" -f "labels[]=$LABEL_UNPARSED" > /dev/null
           if [ "$(gh pr view "$PR_URL" --json autoMergeRequest --jq '.autoMergeRequest != null')" = "true" ]; then
             gh pr merge --disable-auto "$PR_URL"
             echo "auto-merge turned off: an earlier head had queued it, and this head is unscanned"
@@ -832,7 +851,6 @@ jobs:
         env:
           SUMMARY: ${{ steps.classify.outputs.summary }}
           REQUIRED_CHECKS: ${{ steps.gate.outputs.required-checks }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
         run: |
           set -euo pipefail
           # Approve only if this token has not already approved THIS head. A dismissed or
@@ -850,12 +868,13 @@ jobs:
             exit 0
           fi
           # Count only this bot's APPROVED reviews on this exact head, across every page
-          # (--paginate --slurp merges pages into one array-of-arrays; .[][] flattens it).
-          # jq runs as a separate process on purpose: gh rejects --slurp together with
-          # --jq ("not supported"), which took the first live run of this step down on
-          # ynai #14 (2026-09-14). An unreadable review list counts as zero, which only
-          # risks a duplicate approval, never a missing one.
-          approved_here=$(gh api --paginate --slurp "repos/$REPO/pulls/$PR_NUMBER/reviews" | jq -r \
+          # (--paginate prints one array per page; `jq -s` gathers them into one
+          # array-of-arrays and .[][] flattens it). jq does the gathering, not gh's own
+          # --slurp: that flag is missing from older gh builds and refuses --jq in newer
+          # ones (it took the first live run of this step down on ynai #14, 2026-09-14).
+          # An unreadable review list counts as zero, which only risks a duplicate
+          # approval, never a missing one.
+          approved_here=$(gh api --paginate "repos/$REPO/pulls/$PR_NUMBER/reviews" | jq -rs \
             "[.[][] | select(.state == \"APPROVED\" and .commit_id == \"$HEAD_SHA\" and .user.login == \"github-actions[bot]\" and .user.type == \"Bot\")] | length" || echo 0)
           if [ "${approved_here:-0}" -gt 0 ]; then
             echo "approval: already approved by github-actions[bot] on $HEAD_SHA"
@@ -1005,7 +1024,6 @@ jobs:
         env:
           REQUIRED_CHECKS: ${{ steps.gate.outputs.required-checks }}
           REQUIRED_CHECKS_JSON: ${{ steps.gate.outputs.required-checks-json }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
         run: |
           set -uo pipefail
           if [ -z "$REQUIRED_CHECKS" ] || [ "${REQUIRED_CHECKS_JSON:-[]}" = "[]" ]; then
@@ -1092,7 +1110,7 @@ jobs:
             # A here-string, not a pipe: `grep -q` exits at its first match, the writer then
             # takes SIGPIPE, and under pipefail a FOUND label reads as not found.
             if grep -qxF "$LABEL_CI_FAILED" <<< "$labels"; then
-              timeout 60 gh pr edit "$PR_URL" --remove-label "$LABEL_CI_FAILED" \
+              timeout 60 gh api -X DELETE "repos/$REPO/issues/$PR_NUMBER/labels/$(jq -rn --arg l "$LABEL_CI_FAILED" '$l|@uri')" > /dev/null \
                 && echo "removed '$LABEL_CI_FAILED': it described an earlier head"
             fi
           }
@@ -1100,7 +1118,7 @@ jobs:
           case "$verdict" in
             failed:*)
               failed=${verdict#failed:}
-              if timeout 60 gh pr edit "$PR_URL" --add-label "$LABEL_CI_FAILED"; then
+              if timeout 60 gh api -X POST "repos/$REPO/issues/$PR_NUMBER/labels" -f "labels[]=$LABEL_CI_FAILED" > /dev/null; then
                 echo "::warning title=Required check failed::[$failed] failed on $HEAD_SHA. Labelled '$LABEL_CI_FAILED'. Auto-merge stays queued and will land by itself if a fix goes green."
               else
                 echo "::warning title=Could not label::[$failed] failed on $HEAD_SHA, and adding '$LABEL_CI_FAILED' was refused."
@@ -1136,5 +1154,5 @@ jobs:
         run: |
           gh label create "$LABEL_UNPARSED" --force --color b60205 \
             --description "Auto-merge could not classify this update (or the run broke)" --repo "$REPO" >/dev/null || true
-          gh pr edit "$PR_URL" --add-label "$LABEL_UNPARSED" || true
+          gh api -X POST "repos/$REPO/issues/$PR_NUMBER/labels" -f "labels[]=$LABEL_UNPARSED" > /dev/null || true
           echo "::error title=dependabot-automerge failed::Labelled '$LABEL_UNPARSED'. See this run's log."
