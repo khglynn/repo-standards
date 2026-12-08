@@ -63,9 +63,10 @@
 # label call failed, the failure step's own label failed too, and every Dependabot PR in
 # eachie sat red and unlabelled for two weeks. The bug keeps coming back across gh releases
 # (cli/cli#11983, #12320, #13069, #14598, #14622), so this file adds and removes labels with
-# `gh api repos/$REPO/issues/$PR_NUMBER/labels`, which never touches projects, and gathers
-# paginated reads with `jq -s` rather than gh's --slurp (step 4). Keep both so: they work on
-# any gh a runner happens to have.
+# `gh api repos/$REPO/issues/$PR_NUMBER/labels` (a JSON body on --input, not `-f labels[]=`),
+# which never touches projects, and gathers paginated reads with `jq -s` rather than gh's
+# --slurp (step 4). Keep both so: those two work on any gh a runner happens to have. The
+# other gh commands here (pr view, pr merge, pr comment, label create) still depend on it.
 
 name: dependabot-automerge (reusable)
 
@@ -434,7 +435,7 @@ jobs:
             disallowed) label="$LABEL_OPTED_OUT" ; why="contains an update tier this repo has opted out of auto-merging (see the caller stub's inputs)." ;;
             *)          label="$LABEL_UNPARSED" ; why="produced an unexpected verdict: $VERDICT" ;;
           esac
-          gh api -X POST "repos/$REPO/issues/$PR_NUMBER/labels" -f "labels[]=$label" > /dev/null
+          jq -n --arg l "$label" '{labels:[$l]}' | gh api -X POST "repos/$REPO/issues/$PR_NUMBER/labels" --input - > /dev/null
           echo "labelled '$label' and stopped: this PR $why"
           echo "dependencies: ${SUMMARY:-none}"
 
@@ -538,7 +539,7 @@ jobs:
         if: steps.gate.outputs.ok == 'false' && steps.gate.outputs.unreadable == 'true'
         run: |
           set -euo pipefail
-          gh api -X POST "repos/$REPO/issues/$PR_NUMBER/labels" -f "labels[]=$LABEL_UNPARSED" > /dev/null
+          jq -n --arg l "$LABEL_UNPARSED" '{labels:[$l]}' | gh api -X POST "repos/$REPO/issues/$PR_NUMBER/labels" --input - > /dev/null
           echo "::warning title=Branch protection unreadable::GITHUB_TOKEN is not a repo admin, so classic branch protection on $BASE_BRANCH could not be read. Migrate this repo to a ruleset (bin/enroll --ci-check) — those are readable without admin."
           echo "stopped WITHOUT enabling auto-merge: the gate on $BASE_BRANCH is unknown, not absent"
 
@@ -546,12 +547,14 @@ jobs:
         if: steps.gate.outputs.ok == 'false' && steps.gate.outputs.unreadable != 'true'
         run: |
           set -euo pipefail
-          gh api -X POST "repos/$REPO/issues/$PR_NUMBER/labels" -f "labels[]=$LABEL_NO_CI" > /dev/null
+          jq -n --arg l "$LABEL_NO_CI" '{labels:[$l]}' | gh api -X POST "repos/$REPO/issues/$PR_NUMBER/labels" --input - > /dev/null
 
           # One comment, ever. Re-commenting on every `synchronize` event would bury the PR
           # under identical notes; the HTML marker is how we recognise our own past comment.
+          # A here-string, not a pipe: `grep -q` exits at its first match, gh then takes
+          # SIGPIPE, and under pipefail a FOUND marker read as not found (shellcheck SC2337).
           marker="<!-- repo-standards:no-ci-gate -->"
-          if gh pr view "$PR_URL" --json comments --jq '.comments[].body' | grep -qF "$marker"; then
+          if grep -qF "$marker" <<< "$(gh pr view "$PR_URL" --json comments --jq '.comments[].body')"; then
             echo "explanatory comment already present — not repeating it"
           else
             # Built line by line into a file: a heredoc cannot be used inside a YAML
@@ -782,7 +785,7 @@ jobs:
           FINDINGS: ${{ steps.osv.outputs.findings }}
         run: |
           set -euo pipefail
-          gh api -X POST "repos/$REPO/issues/$PR_NUMBER/labels" -f "labels[]=$LABEL_OSV" > /dev/null
+          jq -n --arg l "$LABEL_OSV" '{labels:[$l]}' | gh api -X POST "repos/$REPO/issues/$PR_NUMBER/labels" --input - > /dev/null
           # Step 1b already took off an earlier head's queue; this is the second look, in
           # case something queued one since. If this fails the run goes red, on purpose.
           if [ "$(gh pr view "$PR_URL" --json autoMergeRequest --jq '.autoMergeRequest != null')" = "true" ]; then
@@ -790,7 +793,7 @@ jobs:
             echo "auto-merge turned off: an earlier head had queued it"
           fi
           marker="<!-- repo-standards:osv:$HEAD_SHA -->"
-          if gh pr view "$PR_URL" --json comments --jq '.comments[].body' | grep -qF "$marker"; then
+          if grep -qF "$marker" <<< "$(gh pr view "$PR_URL" --json comments --jq '.comments[].body')"; then
             echo "already explained on this head — not repeating it"
           else
             {
@@ -825,7 +828,7 @@ jobs:
         if: steps.osv.outputs.verdict == 'unread'
         run: |
           set -euo pipefail
-          gh api -X POST "repos/$REPO/issues/$PR_NUMBER/labels" -f "labels[]=$LABEL_UNPARSED" > /dev/null
+          jq -n --arg l "$LABEL_UNPARSED" '{labels:[$l]}' | gh api -X POST "repos/$REPO/issues/$PR_NUMBER/labels" --input - > /dev/null
           if [ "$(gh pr view "$PR_URL" --json autoMergeRequest --jq '.autoMergeRequest != null')" = "true" ]; then
             gh pr merge --disable-auto "$PR_URL"
             echo "auto-merge turned off: an earlier head had queued it, and this head is unscanned"
@@ -875,7 +878,7 @@ jobs:
           # An unreadable review list counts as zero, which only risks a duplicate
           # approval, never a missing one.
           approved_here=$(gh api --paginate "repos/$REPO/pulls/$PR_NUMBER/reviews" | jq -rs \
-            "[.[][] | select(.state == \"APPROVED\" and .commit_id == \"$HEAD_SHA\" and .user.login == \"github-actions[bot]\" and .user.type == \"Bot\")] | length" || echo 0)
+            "[.[][] | select(.state == \"APPROVED\" and .commit_id == \"$HEAD_SHA\" and .user.login == \"github-actions[bot]\" and .user.type == \"Bot\")] | length" || true)
           if [ "${approved_here:-0}" -gt 0 ]; then
             echo "approval: already approved by github-actions[bot] on $HEAD_SHA"
           else
@@ -964,7 +967,7 @@ jobs:
             # UNVERIFIED as of 2026-09-11: whether Dependabot obeys a command posted by
             # github-actions[bot] rather than a real user. See the README decisions section.
             marker="<!-- repo-standards:recreate:$HEAD_SHA -->"
-            if gh pr view "$PR_URL" --json comments --jq '.comments[].body' | grep -qF "$marker"; then
+            if grep -qF "$marker" <<< "$(gh pr view "$PR_URL" --json comments --jq '.comments[].body')"; then
               echo "already nudged for this head commit — not repeating it"
             else
               # Written to a file rather than a multi-line --body string: a literal newline
@@ -1118,7 +1121,8 @@ jobs:
           case "$verdict" in
             failed:*)
               failed=${verdict#failed:}
-              if timeout 60 gh api -X POST "repos/$REPO/issues/$PR_NUMBER/labels" -f "labels[]=$LABEL_CI_FAILED" > /dev/null; then
+              if jq -n --arg l "$LABEL_CI_FAILED" '{labels:[$l]}' \
+                   | timeout 60 gh api -X POST "repos/$REPO/issues/$PR_NUMBER/labels" --input - > /dev/null; then
                 echo "::warning title=Required check failed::[$failed] failed on $HEAD_SHA. Labelled '$LABEL_CI_FAILED'. Auto-merge stays queued and will land by itself if a fix goes green."
               else
                 echo "::warning title=Could not label::[$failed] failed on $HEAD_SHA, and adding '$LABEL_CI_FAILED' was refused."
@@ -1154,5 +1158,5 @@ jobs:
         run: |
           gh label create "$LABEL_UNPARSED" --force --color b60205 \
             --description "Auto-merge could not classify this update (or the run broke)" --repo "$REPO" >/dev/null || true
-          gh api -X POST "repos/$REPO/issues/$PR_NUMBER/labels" -f "labels[]=$LABEL_UNPARSED" > /dev/null || true
+          jq -n --arg l "$LABEL_UNPARSED" '{labels:[$l]}' | gh api -X POST "repos/$REPO/issues/$PR_NUMBER/labels" --input - > /dev/null || true
           echo "::error title=dependabot-automerge failed::Labelled '$LABEL_UNPARSED'. See this run's log."
