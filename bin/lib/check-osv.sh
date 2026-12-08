@@ -241,8 +241,10 @@ case "$a" in
   "pr view"*autoMergeRequest*) case "$(cat "$DATA/automerge" 2>/dev/null)" in unreadable) exit 1 ;; stuck|true) echo true ;; *) echo false ;; esac ;;
   "pr view"*labels*) cat "$DATA/labels" 2>/dev/null ;;
   "pr merge --disable-auto"*) [ "$(cat "$DATA/automerge")" = stuck ] && exit 1; echo false > "$DATA/automerge" ;;
-  "pr edit"*) : ;;
-  *"/pulls/7/files"*) cat "$DATA/files.json" ;;
+  *"/issues/7/labels"*) : ;;
+  # files.json holds the pages gathered (an array of arrays, like the fixture); a real
+  # `gh api --paginate` prints them one array per page, which is what the step reads.
+  *"/pulls/7/files"*) jq -c '.[]' "$DATA/files.json" ;;
   *"/compare/"*) echo bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb ;;
   *"/contents/"*"ref=aaaa"*) p=${a#*contents/}; p=${p%%\?ref=*}; cat "$DATA/head/$p" 2>/dev/null || exit 1 ;;
   *"/contents/"*"ref=bbbb"*) p=${a#*contents/}; p=${p%%\?ref=*}; cat "$DATA/base/$p" 2>/dev/null || exit 1 ;;
@@ -310,7 +312,7 @@ if [ "${have_scanner:-0}" = 1 ]; then
   lock "$D/base/package-lock.json" "$(pkg ms 2.1.3)" "$(pkg lodash 4.17.15)"; lock "$D/head/package-lock.json" "$(pkg ms 2.1.3)" "$(pkg lodash 4.17.20)"
   echo dependabot-needs-human > "$D/labels"
   run_step "$WORK/osv.sh" CURL_SERVES="$WORK/osv-scanner" STUB_SUM="$STUB_SUM"
-  if out_has verdict=clean && out_has clear=true && grep -q -- "--remove-label dependabot-needs-human" "$D/gh.log"; then
+  if out_has verdict=clean && out_has clear=true && grep -qE -- "-X DELETE repos/[^ ]+/issues/7/labels/dependabot-needs-human" "$D/gh.log"; then
     ok "stand-in live: a bump that keeps lodash's old advisories is clean, and an earlier run's needs-human comes off"
   else nope "stand-in live: the keep-old-advisories case said $(tr '\n' ' ' < "$D/out")"; tail -5 "$D/stdout"; fi
   D=$(case_dir); echo "$files_modified" > "$D/files.json"

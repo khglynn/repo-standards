@@ -741,7 +741,9 @@ Co-Authored-By: Claude Opus 5 <noreply@anthropic.com>"
     fi
     if [ -n "$existing_pr" ]; then
       PR_URL="$existing_pr"
-      if gh pr edit "$PR_URL" --body-file "$body_file" >/dev/null 2>&1; then
+      # REST, not `gh pr edit`: that asks for Projects (classic) cards and fails on
+      # GitHub's deprecation error (README, 2026-12-04).
+      if gh api -X PATCH "repos/$TARGET/pulls/${PR_URL##*/}" -F "body=@$body_file" >/dev/null 2>&1; then
         say "   pull request already open, updated it and its description: $PR_URL"
       else
         say "   pull request already open, branch updated: $PR_URL"
