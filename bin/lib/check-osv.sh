@@ -196,7 +196,7 @@ if [ "${1:-}" = "--live" ]; then
     fi
 
     got=$(new_of "$WORK/base.json" "$WORK/head.json" "$WORK/live/base/" "$WORK/live/head/" | tr ' ' '\n' | grep -c . || true)
-    if [ "$got" -ge 2 ] && new_of "$WORK/base.json" "$WORK/head.json" "$WORK/live/base/" "$WORK/live/head/" | grep -q 'package-lock.json|flatmap-stream|MAL-'; then
+    if [ "$got" -ge 2 ] && grep -q 'package-lock.json|flatmap-stream|MAL-' <<< "$(new_of "$WORK/base.json" "$WORK/head.json" "$WORK/live/base/" "$WORK/live/head/")"; then
       ok "live: end to end, the step's rule flags the malicious package and lodash's advisories as added by the PR"
     else
       nope "live: end to end the rule found $got new findings"
