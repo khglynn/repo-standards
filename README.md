@@ -622,6 +622,18 @@ fixtures and, with the real scanner, against generated lockfiles and real lockfi
 of the repos (this repo's BUILD-LOG). What hasn't been seen yet is the step on a real
 Dependabot pull request, reading lockfiles through the workflow token.
 
+**2026-12-04 — the workflow uses only `gh api`, so any `gh` a runner has will do.**
+From 2026-11-19, when private repos' runs moved to Kevin's own runner (`KEVIN_RUNNER`),
+every Dependabot run in eachie went red twice over: the ruleset read (`gh api --slurp`)
+failed, so a repo with a required check read as "gate unknown", and the label that should
+have said so failed in `gh pr edit`, which asks GitHub for Projects (classic) cards and gets
+an error back (a gh bug that keeps returning: cli/cli#11983 to #14622). The failure step's
+own label failed the same way, so nothing reached a person for two weeks. Labels now go
+through the REST labels endpoint, paginated reads are gathered with `jq -s`, the read's error
+is printed instead of discarded, and the first step logs the runner's `gh --version`. The
+self-hosted runner's `gh` was never confirmed old (nothing logged it); the next run's log
+says.
+
 ---
 
 ## What is in here
