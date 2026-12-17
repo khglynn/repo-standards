@@ -1,4 +1,4 @@
-# Routine: Dependabot verdict → #dependabot (the eachie routine → #gaberts)
+# Routine: Dependabot verdict → #gaberts
 
 **Where it runs:** claude.ai/code/routines, on Kevin's personal login (kevn.hg@gmail.com). Created 2026-09-11 as routine `trig_019EgJ3ZffYbVgTGLYkzDcj3` (https://claude.ai/code/routines/trig_019EgJ3ZffYbVgTGLYkzDcj3), model Opus 5, Slack as the only connector, first repo eachie. It was created through the playwright-2 browser profile (`~/.playwright-2`), which is signed into that login; use the same profile to edit it without touching any Claude Code profile's login.
 **Trigger:** GitHub → Pull request → `labeled`. Filters: Author equals `dependabot[bot]`; Labels is one of `major-review-needed`, `dependabot-needs-human`, `no-ci-gate` — plus `dependabot-ci-failed` in a repo that turns the failed-test watch on.
@@ -12,15 +12,15 @@
 
 | Repo | Routine id | Created | Posts to |
 |---|---|---|---|
-| eachie | `trig_019EgJ3ZffYbVgTGLYkzDcj3` (named "Dependabot verdict") | 2026-09-11 | #gaberts (since 2026-12-16) |
-| festival-navigator | `trig_01Q8SKMN4TZGLLoKXViLQBwK` | 2026-09-13 | #dependabot |
-| kevinhg-com | `trig_01YX6RSVZ63xfPyMiqy4J2Ur` | 2026-09-13 | #dependabot |
-| list-maker | `trig_01KJQ1Lz1eaPsaVL4WsAfng5` | 2026-09-13 | #dependabot |
-| ynai | `trig_01S8V7kddMxPZbyLrDWgEBk3` (security-only enrolment; majors among its security fixes still get a verdict) | 2026-09-14 | #dependabot |
+| eachie | `trig_019EgJ3ZffYbVgTGLYkzDcj3` (named "Dependabot verdict") | 2026-09-11 | #gaberts |
+| festival-navigator | `trig_01Q8SKMN4TZGLLoKXViLQBwK` | 2026-09-13 | #gaberts |
+| kevinhg-com | `trig_01YX6RSVZ63xfPyMiqy4J2Ur` | 2026-09-13 | #gaberts |
+| list-maker | `trig_01KJQ1Lz1eaPsaVL4WsAfng5` | 2026-09-13 | #gaberts |
+| ynai | `trig_01S8V7kddMxPZbyLrDWgEBk3` (security-only enrolment; majors among its security fixes still get a verdict) | 2026-09-14 | #gaberts |
 
-**Channel, per routine (2026-12-16):** the prompt below names #dependabot in step 6, which is what the festival-navigator, kevinhg-com, list-maker and ynai routines carry. Only the eachie routine ("Dependabot verdict", `trig_019EgJ3ZffYbVgTGLYkzDcj3`) was moved to #gaberts, where Kevin's other alerts go; its step 6 reads instead: `6. Post ONE message to the Slack channel #gaberts (channel id C0CJ1EYT560), in exactly this shape and nothing more:`. Rebuilding or re-pasting a routine, use the channel in its "Posts to" cell above. Moving any of the other four is Kevin's call, made one routine at a time; update its cell when it moves.
+**Channel (2026-12-16):** all five post to #gaberts (channel id C0CJ1EYT560), where Kevin's other alerts go. The eachie routine moved first; Kevin moved festival-navigator, kevinhg-com, list-maker and ynai the same day (each saved and reopened, no test run). Messages before 2026-12-16 are in #dependabot (C0C1114321Z).
 
-All five carry the same prompt (below), apart from that channel line, Opus 5, Slack as the only connector, trigger `pull_request.labeled` filtered to author `dependabot[bot]` and labels `major-review-needed, dependabot-needs-human, no-ci-gate` — plus `dependabot-ci-failed` in any repo that turns the failed-test watch on. Edit them through the playwright-2 profile; there is no duplicate button, so a sixth repo means the form again (about a dozen clicks; the recipe is in this session's BUILD-LOG entry for 2026-09-13).
+All five carry the same prompt (below), Opus 5, Slack as the only connector, trigger `pull_request.labeled` filtered to author `dependabot[bot]` and labels `major-review-needed, dependabot-needs-human, no-ci-gate` — plus `dependabot-ci-failed` in any repo that turns the failed-test watch on. Edit them through the playwright-2 profile; there is no duplicate button, so a sixth repo means the form again (about a dozen clicks; the recipe is in this session's BUILD-LOG entry for 2026-09-13).
 **Model:** Opus 5.
 
 **Prompt rewritten 2026-09-13 21:58 CT** after Kevin read the first automatic verdict (eachie #143) and said it was too long and too jargony. The new shape leads with verdict and risk, allows one plain sentence of why, bans acronyms and file/job names, and caps the whole message at 100 words. Refined the same night: "Why" split into "What changed" and "Why that's safe", one sentence each, because the first cut answered only the second.
@@ -41,7 +41,7 @@ Do this, in order:
 3. Read the release notes for the versions being crossed and pull out only what could affect this app.
 4. Check the PR's tests: passed, failed (and in one plain sentence why), or none ran.
 5. Decide: Merge, Merge after a fix, Hold, or Drop.
-6. Post ONE message to the Slack channel #dependabot (channel id C0C1114321Z), in exactly this shape and nothing more:
+6. Post ONE message to the Slack channel #gaberts (channel id C0CJ1EYT560), in exactly this shape and nothing more:
 
    Line 1: "<repo> #<number>: <package> <old> → <new>"
    Line 2: "Verdict: <Merge | Merge after a fix | Hold | Drop>. Risk: <low | medium | high>."
