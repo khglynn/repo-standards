@@ -242,7 +242,7 @@ end; the audit will flag it as `drift: still has its own private copy of the mer
 | `dependabot-opted-out` | Classified fine, but this repo has that tier switched off in its stub (`merge-minor: false`, say). Nothing is broken. | Read it and merge it yourself, or change the stub |
 | `no-ci-gate` | The repo has no required status check, so auto-merge would have been instant-merge. | Merge by hand, or give the repo a CI check and re-run `enroll` |
 | `dependabot-osv-flagged` | The OSV check found an advisory for a version this update adds: a known vulnerability, or a malicious package (`MAL-`). The comment on the PR names each one | Open the advisory links. Merge by hand if it doesn't apply, or close the PR |
-| `dependabot-ci-failed` | A patch or minor update was queued to merge and a required check then failed. Still queued: it lands by itself if a fix goes green. | Read the verdict in `#dependabot` (eachie's in `#gaberts`); fix the test, or close the pull request |
+| `dependabot-ci-failed` | A patch or minor update was queued to merge and a required check then failed. Still queued: it lands by itself if a fix goes green. | Read the verdict in `#gaberts`; fix the test, or close the pull request |
 
 ---
 
@@ -653,7 +653,7 @@ says.
 | `bin/classify-pr` | Read-only. "What would the workflow do with this PR?" — answers it without waiting for a run |
 | `bin/lib/` | The ecosystem detector, the PR-job lister `enroll` validates `--ci-check` against, the fetch-metadata trailer parser, the Actions scanner and workflow-hygiene parser behind the audit's newer columns, the open-loops scanner (`loops-scan.py`), and the six self-checks CI runs (`check-osv.sh`, added 2026-11-12, pins the OSV step's two rules and its scanner pin) |
 | `bin/lib/fixtures/` | Worked examples the self-checks assert against — each file says at the top what it is supposed to prove |
-| `routines/` | The prompts for the scheduled Claude routines: a per-pull-request verdict (four post to `#dependabot`, eachie's to `#gaberts`), and the weekly digest (`#gaberts`) |
+| `routines/` | The prompts for the scheduled Claude routines: a per-pull-request verdict and the weekly digest, both posting to `#gaberts` |
 | `BUILD-LOG.md` | What was built and what was found, as it happened |
 
 **There are no secrets in this repo and there never will be.** It is public on purpose: a
