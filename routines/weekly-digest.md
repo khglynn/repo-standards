@@ -1,4 +1,4 @@
-# Routine: Dependabot weekly digest → #dependabot
+# Routine: Dependabot weekly digest → #gaberts
 
 **What it is for.** Once a week, one message in Slack that answers three questions without
 anybody opening GitHub: is anything waiting for Kevin, has any repo quietly fallen out of
@@ -7,7 +7,7 @@ check so nothing drifts" from Kevin's original ask.
 
 **Where it runs.** claude.ai/code/routines, on Kevin's personal login (kevn.hg@gmail.com),
 created and edited through the `playwright-2` browser profile (`~/.playwright-2`) — the
-same profile that owns the four `Dependabot verdict` routines. See
+same profile that owns the five `Dependabot verdict` routines. See
 `routines/dependabot-verdict.md` for why that profile and not the Claude in Chrome
 extension. Live since 2026-09-14 as `trig_01TTfxzWdWUA3J9PGPP6w6ap`.
 
@@ -110,7 +110,7 @@ Do this, in order:
    them and find the oldest. You will not be able to check for drift or for build-time
    usage this way, and you must say so in plain words rather than leaving it out.
 
-3. Post ONE message to the Slack channel #dependabot (channel id C0C1114321Z).
+3. Post ONE message to the Slack channel #gaberts (channel id C0CJ1EYT560).
 
    **If you read this week's audit file, post it as it is written.** It is already
    written for Kevin, already inside the length it needs to be, and already says the
