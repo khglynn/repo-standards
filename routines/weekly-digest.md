@@ -7,7 +7,7 @@ check so nothing drifts" from Kevin's original ask.
 
 **Where it runs.** claude.ai/code/routines, on Kevin's personal login (kevn.hg@gmail.com),
 created and edited through the `playwright-2` browser profile (`~/.playwright-2`) — the
-same profile that owns the four `Dependabot verdict` routines. See
+same profile that owns the five `Dependabot verdict` routines. See
 `routines/dependabot-verdict.md` for why that profile and not the Claude in Chrome
 extension. Live since 2026-09-14 as `trig_01TTfxzWdWUA3J9PGPP6w6ap`.
 
