@@ -200,7 +200,7 @@ jobs:
   # second read sees that approval and puts the queue back.
   #
   # Cost: on a private repo this one job is billed (GitHub's runners are otherwise off for
-  # private repos, 2026-11-15). It fires only for a rebase that lands while a merge is
+  # private repos, 2026-11-15; this exception is Kevin's, 2026-12-20: "2. yes"). It fires only for a rebase that lands while a merge is
   # queued: 3 of 90 Dependabot pull requests from 2026-11-20 to 12-20, 2 of them private,
   # so about two billed minutes a month. If GitHub refuses to start it (the budget's stop),
   # `continue-on-error` keeps the run green and step 1b is still there behind it.

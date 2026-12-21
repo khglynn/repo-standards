@@ -599,7 +599,9 @@ What the step does, and why each part is that way:
   own event says a merge is queued on a PR that just got a new head, on GitHub's runner,
   with no concurrency group, and takes the queue off unless this workflow already approved
   that exact head. **What it costs:** on a private repo that one job is billed, the one
-  exception to "private repos never use GitHub's runners". It fires only for a rebase that
+  exception to "private repos never use GitHub's runners", and Kevin's to make (2026-12-20,
+  asked whether that one small job may run on GitHub's own runners for about 2 minutes a
+  month: "2. yes"; recorded in helper's `guides/tests-off-github.md`). It fires only for a rebase that
   lands while a merge is queued, 3 of 90 Dependabot pull requests in the month to
   2026-12-20 (2 private), so about two billed minutes a month. If GitHub refuses to start
   it (the budget's stop), the run stays green and step 1b still runs. **What's left:** the
