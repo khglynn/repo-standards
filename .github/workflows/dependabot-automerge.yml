@@ -226,39 +226,46 @@ jobs:
       - name: Take an earlier head's queued auto-merge off at once
         run: |
           set -uo pipefail
-          state=$(timeout 60 gh api "repos/$REPO/pulls/$PR_NUMBER" --jq '[.head.sha, (.auto_merge != null)] | @tsv' 2>/dev/null) \
-            || { echo "::error title=Could not read the pull request::step 1b in the main job will try again"; exit 1; }
+          # GitHub runs this with `bash -eo pipefail`: every status a step can return is caught
+          # with `|| rc=$?`, so a "no" never ends the step early.
+          head_and_queue() {  # prints "<live head> <true|false>", or fails
+            timeout 60 gh api "repos/$REPO/pulls/$PR_NUMBER" --jq '[.head.sha, (.auto_merge != null)] | @tsv' 2>/dev/null
+          }
+          approved() {  # <head>: 0 when this workflow approved that exact head, 1 when not, 2 when unreadable
+            local n
+            n=$(timeout 60 gh api --paginate "repos/$REPO/pulls/$PR_NUMBER/reviews?per_page=100" \
+              --jq "[.[] | select(.state == \"APPROVED\" and .commit_id == \"$1\" and .user.login == \"github-actions[bot]\")] | length" 2>/dev/null) \
+              || return 2
+            [ "$(printf '%s\n' "$n" | awk '{s += $1} END {print s + 0}')" -gt 0 ] || return 1
+          }
+          state=$(head_and_queue) || { echo "::error title=Could not read the pull request::step 1b in the main job will try again"; exit 1; }
           live=${state%%$'\t'*}; queued=${state#*$'\t'}
           if [ "$queued" != true ]; then echo "no auto-merge queued on $live now"; exit 0; fi
           # The queue is this head's own only when this workflow approved this exact head (step 5
           # approves a head, then queues it, so an approval always comes before its queue).
-          approved() {
-            local n
-            n=$(timeout 60 gh api --paginate "repos/$REPO/pulls/$PR_NUMBER/reviews?per_page=100" \
-              --jq "[.[] | select(.state == \"APPROVED\" and .commit_id == \"$live\" and .user.login == \"github-actions[bot]\")] | length" 2>/dev/null) \
-              || return 2
-            [ "$(printf '%s\n' "$n" | awk '{s += $1} END {print s + 0}')" -gt 0 ]
-          }
-          approved; rc=$?
+          rc=0; approved "$live" || rc=$?
           if [ "$rc" = 0 ]; then echo "auto-merge is queued for $live, which this workflow already approved; left alone"; exit 0; fi
           if [ "$rc" = 2 ]; then echo "::error title=Could not read the reviews::step 1b in the main job will try again"; exit 1; fi
           if ! timeout 60 gh pr merge --disable-auto "$PR_URL"; then
             echo "::error title=Could not take off auto-merge::step 1b in the main job will try again"; exit 1
           fi
           echo "auto-merge taken off: it was queued for an earlier head, and $live was not decided yet"
-          # The main job may have approved and queued this head between the read above and the
-          # removal, and nothing else would put that queue back. So ask once more: an approval of
-          # this head now means the queue just removed was its own, and it goes back on, pinned to
-          # this head. (Any later approval comes before its own queue, which then stays.)
-          approved; rc=$?
+          # The main job may have approved and queued the PR's head between the reads above and the
+          # removal (Codex's rounds 1 and 2 on #14), and nothing else would put that queue back. So
+          # read the head again, newer push included, and if this workflow has approved it, the queue
+          # just removed was its own: it goes back on, pinned to that head. (Any approval after this
+          # read comes before its own queue, which then stays.)
+          state=$(head_and_queue) || { echo "::error title=Could not re-read the pull request::if the main job approved its head meanwhile, its queue is off now"; exit 1; }
+          now_head=${state%%$'\t'*}
+          rc=0; approved "$now_head" || rc=$?
           if [ "$rc" = 0 ]; then
-            if timeout 60 gh pr merge --auto "--$IN_MERGE_METHOD" --match-head-commit "$live" "$PR_URL"; then
-              echo "…the main job had approved $live in the meantime, so its auto-merge is back on"
+            if timeout 60 gh pr merge --auto "--$IN_MERGE_METHOD" --match-head-commit "$now_head" "$PR_URL"; then
+              echo "…the main job had approved $now_head in the meantime, so its auto-merge is back on"
             else
-              echo "::error title=Could not put auto-merge back::the main job approved $live, and its queue is off now"; exit 1
+              echo "::error title=Could not put auto-merge back::the main job approved $now_head, and its queue is off now"; exit 1
             fi
           elif [ "$rc" = 2 ]; then
-            echo "::error title=Could not re-read the reviews::if the main job approved $live meanwhile, its queue is off now"; exit 1
+            echo "::error title=Could not re-read the reviews::if the main job approved $now_head meanwhile, its queue is off now"; exit 1
           fi
 
   automerge:

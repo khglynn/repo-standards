@@ -318,6 +318,9 @@ cat > "$SH0/gh" <<'EOF'
 echo "gh $*" >> "$DATA/gh.log"
 case "$*" in
   "api repos/khglynn/fixture/pulls/7 "*) [ "$(cat "$DATA/automerge")" = unreadable ] && exit 1
+    # live-later, when there, is the head a second read sees: Dependabot pushed again meanwhile.
+    [ -e "$DATA/pr-read-once" ] && [ -e "$DATA/live-later" ] && cp "$DATA/live-later" "$DATA/live"
+    touch "$DATA/pr-read-once"
     printf '%s\t%s\n' "$(cat "$DATA/live")" "$( [ "$(cat "$DATA/automerge")" = false ] && echo false || echo true)" ;;
   "api --paginate repos/khglynn/fixture/pulls/7/reviews"*)
     # reviews-later.json, when there, is what the second read sees: the main job approved in between.
@@ -326,17 +329,18 @@ case "$*" in
     jq -r --arg live "$(cat "$DATA/live")" \
       '[.[] | select(.state == "APPROVED" and .commit_id == $live and .user.login == "github-actions[bot]")] | length' "$f" ;;
   "pr merge --disable-auto"*) [ "$(cat "$DATA/automerge")" = stuck ] && exit 1; echo false > "$DATA/automerge" ;;
-  "pr merge --auto --squash --match-head-commit cccccccccccccccccccccccccccccccccccccccc "*) echo true > "$DATA/automerge" ;;
+  "pr merge --auto --squash --match-head-commit $(cat "$DATA/live") "*) echo true > "$DATA/automerge" ;;
   *) echo "stand-in gh: unexpected call: $*" >&2; exit 9 ;;
 esac
 EOF
 chmod +x "$SH0"/*
-run_job0() {  # <automerge state> <reviews json> [<reviews at the second read>]; exit code in $rc
+run_job0() {  # <automerge state> <reviews json> [<reviews at the second read>] [<head at the second read>]; exit code in $rc
   D=$(case_dir); echo "$1" > "$D/automerge"; echo cccccccccccccccccccccccccccccccccccccccc > "$D/live"; echo "$2" > "$D/reviews.json"
   rc=0
   [ -n "${3:-}" ] && echo "$3" > "$D/reviews-later.json"
+  [ -n "${4:-}" ] && echo "$4" > "$D/live-later"
   env -i PATH="$SH0:$PATH" HOME="$HOME" DATA="$D" REPO=khglynn/fixture PR_NUMBER=7 IN_MERGE_METHOD=squash \
-    PR_URL=https://github.com/khglynn/fixture/pull/7 bash "$WORK/unqueue-job.sh" > "$D/stdout" 2>&1 || rc=$?
+    PR_URL=https://github.com/khglynn/fixture/pull/7 bash --noprofile --norc -eo pipefail "$WORK/unqueue-job.sh" > "$D/stdout" 2>&1 || rc=$?
 }
 OLD='[{"state":"DISMISSED","commit_id":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","user":{"login":"github-actions[bot]"}}]'
 MINE='[{"state":"APPROVED","commit_id":"cccccccccccccccccccccccccccccccccccccccc","user":{"login":"github-actions[bot]"}}]'
@@ -351,6 +355,13 @@ if [ "$rc" = 0 ] && grep -q "^gh pr merge --disable-auto" "$D/gh.log" && grep -q
    && [ "$(cat "$D/automerge")" = true ]; then
   ok "stand-in job 0: a queue the main job earned while job 0 was removing it goes back on, pinned to that head"
 else nope "stand-in job 0: a queue the main job earned meanwhile stayed off (exit $rc)"; cat "$D/stdout" "$D/gh.log"; fi
+# Round 2: Dependabot pushed again (head d...) and the main job approved and queued that newer head while job 0 was
+# removing the queue. The second read must look at the newer head, and put its queue back pinned to it.
+NEWER='[{"state":"APPROVED","commit_id":"dddddddddddddddddddddddddddddddddddddddd","user":{"login":"github-actions[bot]"}}]'
+run_job0 true "$OLD" "$NEWER" dddddddddddddddddddddddddddddddddddddddd
+if [ "$rc" = 0 ] && grep -q "^gh pr merge --auto --squash --match-head-commit d" "$D/gh.log" && [ "$(cat "$D/automerge")" = true ]; then
+  ok "stand-in job 0: ...and when a newer head was approved meanwhile, that newer head's queue goes back on"
+else nope "stand-in job 0: a newer approved head was left unqueued (exit $rc)"; cat "$D/stdout" "$D/gh.log"; fi
 run_job0 true "$MINE"
 if [ "$rc" = 0 ] && ! grep -q "disable-auto" "$D/gh.log"; then
   ok "stand-in job 0: a queue the main job already set for this very head is left alone"
