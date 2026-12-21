@@ -195,7 +195,9 @@ jobs:
   # nor an earlier run of this workflow can hold it up. It does one thing: unless this
   # workflow already approved the head the PR holds now (step 5 approves a head, then
   # queues it), it takes the queue off. The main job then classifies and scans the new head
-  # and queues it again if it passes, exactly as before.
+  # and queues it again if it passes, exactly as before. Should the main job approve and
+  # queue the head between this job's read and its removal (Codex's round 1 on #14), the
+  # second read sees that approval and puts the queue back.
   #
   # Cost: on a private repo this one job is billed (GitHub's runners are otherwise off for
   # private repos, 2026-11-15). It fires only for a rebase that lands while a merge is
@@ -219,6 +221,7 @@ jobs:
       REPO: ${{ github.repository }}
       PR_URL: ${{ github.event.pull_request.html_url }}
       PR_NUMBER: ${{ github.event.pull_request.number }}
+      IN_MERGE_METHOD: ${{ inputs.merge-method }}
     steps:
       - name: Take an earlier head's queued auto-merge off at once
         run: |
@@ -227,17 +230,35 @@ jobs:
             || { echo "::error title=Could not read the pull request::step 1b in the main job will try again"; exit 1; }
           live=${state%%$'\t'*}; queued=${state#*$'\t'}
           if [ "$queued" != true ]; then echo "no auto-merge queued on $live now"; exit 0; fi
-          # The queue is this head's own only when this workflow approved this exact head.
-          mine=$(timeout 60 gh api --paginate "repos/$REPO/pulls/$PR_NUMBER/reviews?per_page=100" \
-            --jq "[.[] | select(.state == \"APPROVED\" and .commit_id == \"$live\" and .user.login == \"github-actions[bot]\")] | length" 2>/dev/null) \
-            || { echo "::error title=Could not read the reviews::step 1b in the main job will try again"; exit 1; }
-          if [ "$(printf '%s\n' "$mine" | awk '{s += $1} END {print s + 0}')" -gt 0 ]; then
-            echo "auto-merge is queued for $live, which this workflow already approved; left alone"; exit 0
-          fi
-          if timeout 60 gh pr merge --disable-auto "$PR_URL"; then
-            echo "auto-merge taken off: it was queued for an earlier head, and $live is not decided yet"
-          else
+          # The queue is this head's own only when this workflow approved this exact head (step 5
+          # approves a head, then queues it, so an approval always comes before its queue).
+          approved() {
+            local n
+            n=$(timeout 60 gh api --paginate "repos/$REPO/pulls/$PR_NUMBER/reviews?per_page=100" \
+              --jq "[.[] | select(.state == \"APPROVED\" and .commit_id == \"$live\" and .user.login == \"github-actions[bot]\")] | length" 2>/dev/null) \
+              || return 2
+            [ "$(printf '%s\n' "$n" | awk '{s += $1} END {print s + 0}')" -gt 0 ]
+          }
+          approved; rc=$?
+          if [ "$rc" = 0 ]; then echo "auto-merge is queued for $live, which this workflow already approved; left alone"; exit 0; fi
+          if [ "$rc" = 2 ]; then echo "::error title=Could not read the reviews::step 1b in the main job will try again"; exit 1; fi
+          if ! timeout 60 gh pr merge --disable-auto "$PR_URL"; then
             echo "::error title=Could not take off auto-merge::step 1b in the main job will try again"; exit 1
+          fi
+          echo "auto-merge taken off: it was queued for an earlier head, and $live was not decided yet"
+          # The main job may have approved and queued this head between the read above and the
+          # removal, and nothing else would put that queue back. So ask once more: an approval of
+          # this head now means the queue just removed was its own, and it goes back on, pinned to
+          # this head. (Any later approval comes before its own queue, which then stays.)
+          approved; rc=$?
+          if [ "$rc" = 0 ]; then
+            if timeout 60 gh pr merge --auto "--$IN_MERGE_METHOD" --match-head-commit "$live" "$PR_URL"; then
+              echo "…the main job had approved $live in the meantime, so its auto-merge is back on"
+            else
+              echo "::error title=Could not put auto-merge back::the main job approved $live, and its queue is off now"; exit 1
+            fi
+          elif [ "$rc" = 2 ]; then
+            echo "::error title=Could not re-read the reviews::if the main job approved $live meanwhile, its queue is off now"; exit 1
           fi
 
   automerge:

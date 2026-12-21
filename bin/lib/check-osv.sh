@@ -319,17 +319,23 @@ echo "gh $*" >> "$DATA/gh.log"
 case "$*" in
   "api repos/khglynn/fixture/pulls/7 "*) [ "$(cat "$DATA/automerge")" = unreadable ] && exit 1
     printf '%s\t%s\n' "$(cat "$DATA/live")" "$( [ "$(cat "$DATA/automerge")" = false ] && echo false || echo true)" ;;
-  "api --paginate repos/khglynn/fixture/pulls/7/reviews"*) jq -r --arg live "$(cat "$DATA/live")" \
-    '[.[] | select(.state == "APPROVED" and .commit_id == $live and .user.login == "github-actions[bot]")] | length' "$DATA/reviews.json" ;;
+  "api --paginate repos/khglynn/fixture/pulls/7/reviews"*)
+    # reviews-later.json, when there, is what the second read sees: the main job approved in between.
+    f="$DATA/reviews.json"; [ -e "$DATA/read-once" ] && [ -e "$DATA/reviews-later.json" ] && f="$DATA/reviews-later.json"
+    touch "$DATA/read-once"
+    jq -r --arg live "$(cat "$DATA/live")" \
+      '[.[] | select(.state == "APPROVED" and .commit_id == $live and .user.login == "github-actions[bot]")] | length' "$f" ;;
   "pr merge --disable-auto"*) [ "$(cat "$DATA/automerge")" = stuck ] && exit 1; echo false > "$DATA/automerge" ;;
+  "pr merge --auto --squash --match-head-commit cccccccccccccccccccccccccccccccccccccccc "*) echo true > "$DATA/automerge" ;;
   *) echo "stand-in gh: unexpected call: $*" >&2; exit 9 ;;
 esac
 EOF
 chmod +x "$SH0"/*
-run_job0() {  # <automerge state> <reviews json>; exit code in $rc
+run_job0() {  # <automerge state> <reviews json> [<reviews at the second read>]; exit code in $rc
   D=$(case_dir); echo "$1" > "$D/automerge"; echo cccccccccccccccccccccccccccccccccccccccc > "$D/live"; echo "$2" > "$D/reviews.json"
   rc=0
-  env -i PATH="$SH0:$PATH" HOME="$HOME" DATA="$D" REPO=khglynn/fixture PR_NUMBER=7 \
+  [ -n "${3:-}" ] && echo "$3" > "$D/reviews-later.json"
+  env -i PATH="$SH0:$PATH" HOME="$HOME" DATA="$D" REPO=khglynn/fixture PR_NUMBER=7 IN_MERGE_METHOD=squash \
     PR_URL=https://github.com/khglynn/fixture/pull/7 bash "$WORK/unqueue-job.sh" > "$D/stdout" 2>&1 || rc=$?
 }
 OLD='[{"state":"DISMISSED","commit_id":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","user":{"login":"github-actions[bot]"}}]'
@@ -338,6 +344,13 @@ run_job0 true "$OLD"
 if [ "$rc" = 0 ] && grep -q "^gh pr merge --disable-auto" "$D/gh.log" && [ "$(cat "$D/automerge")" = false ]; then
   ok "stand-in job 0: a queue left by an earlier head (its approval dismissed) comes off at once"
 else nope "stand-in job 0: an earlier head's queue stayed on (exit $rc)"; cat "$D/stdout" "$D/gh.log"; fi
+# Codex's round 1 on #14: the main job approves and queues this head between job 0's read and its
+# removal. Job 0 must see the approval on its second read and put the queue back.
+run_job0 true "$OLD" "$MINE"
+if [ "$rc" = 0 ] && grep -q "^gh pr merge --disable-auto" "$D/gh.log" && grep -q "^gh pr merge --auto --squash --match-head-commit c" "$D/gh.log" \
+   && [ "$(cat "$D/automerge")" = true ]; then
+  ok "stand-in job 0: a queue the main job earned while job 0 was removing it goes back on, pinned to that head"
+else nope "stand-in job 0: a queue the main job earned meanwhile stayed off (exit $rc)"; cat "$D/stdout" "$D/gh.log"; fi
 run_job0 true "$MINE"
 if [ "$rc" = 0 ] && ! grep -q "disable-auto" "$D/gh.log"; then
   ok "stand-in job 0: a queue the main job already set for this very head is left alone"
