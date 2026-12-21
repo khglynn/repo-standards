@@ -115,6 +115,24 @@ if UNQUEUE in by_name:
     check("gh pr merge --disable-auto" in un["run"] and un["run"].count("exit 1") == 2,
           "…and it turns the run red when it cannot read or remove the queue",
           "step 1b no longer fails red on both a failed read and a failed removal")
+# Job 0 (2026-12-20): step 1b waits for the main job's runner, and on a private repo that
+# pool is shared with the PR's own CI, so sheet-music#25 merged a new head unscanned. The
+# unqueue job must wait for nothing: GitHub's runner, no concurrency group, and only when
+# the event already says a merge is queued.
+jobs = wf["jobs"]
+check("unqueue" in jobs, "a new head's queued merge also comes off in a job of its own (job 0)", "job 0 is gone")
+if "unqueue" in jobs:
+    uq = jobs["unqueue"]
+    cond = " ".join(str(uq.get("if", "")).split())
+    check(uq.get("runs-on") == "ubuntu-latest" and "concurrency" not in uq,
+          "…on GitHub's runner with no concurrency group, so neither the pool nor an earlier run holds it up",
+          "job 0 waits on something: runs-on %r, concurrency %r" % (uq.get("runs-on"), uq.get("concurrency")))
+    check("dependabot[bot]" in cond and "auto_merge != null" in cond and "!= 'opened'" in cond,
+          "…only for a Dependabot PR's new head while the event says a merge is queued",
+          "job 0's condition changed: " + cond)
+    check(uq.get("continue-on-error") is True and "needs" not in jobs["automerge"],
+          "…and its failure neither turns the run red nor holds up the main job (step 1b stays behind it)",
+          "job 0 can now block or redden the run")
 check(osv.get("if") == "steps.gate.outputs.ok == 'true'",
       "the scan runs whenever the CI gate is clear", "the scan's condition changed: " + str(osv.get("if")))
 for name in ("Approve and enable auto-merge", "Note (and optionally nudge) a PR that is stale and red",
@@ -287,6 +305,76 @@ else nope "stand-in: an unreadable queue state passed quietly"; fi
 D=$(case_dir); echo stuck > "$D/automerge"; run_step "$WORK/unqueue.sh"
 if [ "$rc" != 0 ]; then ok "stand-in: when the queue will not come off, the run goes red"
 else nope "stand-in: a queue that would not come off passed quietly"; fi
+
+# Job 0, with its own stand-in gh: the pull request's live head and queue, and its reviews.
+python3 - "$WF" "$WORK/unqueue-job.sh" <<'PY'
+import sys, yaml
+open(sys.argv[2], "w").write(yaml.safe_load(open(sys.argv[1]))["jobs"]["unqueue"]["steps"][0]["run"])
+PY
+SH0="$WORK/shims0"; mkdir -p "$SH0"
+[ -e "$SH/timeout" ] && cp "$SH/timeout" "$SH0/"
+cat > "$SH0/gh" <<'EOF'
+#!/bin/bash
+echo "gh $*" >> "$DATA/gh.log"
+case "$*" in
+  "api repos/khglynn/fixture/pulls/7 "*) [ "$(cat "$DATA/automerge")" = unreadable ] && exit 1
+    # live-later, when there, is the head a second read sees: Dependabot pushed again meanwhile.
+    [ -e "$DATA/pr-read-once" ] && [ -e "$DATA/live-later" ] && cp "$DATA/live-later" "$DATA/live"
+    touch "$DATA/pr-read-once"
+    printf '%s\t%s\n' "$(cat "$DATA/live")" "$( [ "$(cat "$DATA/automerge")" = false ] && echo false || echo true)" ;;
+  "api --paginate repos/khglynn/fixture/pulls/7/reviews"*)
+    # reviews-later.json, when there, is what the second read sees: the main job approved in between.
+    f="$DATA/reviews.json"; [ -e "$DATA/read-once" ] && [ -e "$DATA/reviews-later.json" ] && f="$DATA/reviews-later.json"
+    touch "$DATA/read-once"
+    jq -r --arg live "$(cat "$DATA/live")" \
+      '[.[] | select(.state == "APPROVED" and .commit_id == $live and .user.login == "github-actions[bot]")] | length' "$f" ;;
+  "pr merge --disable-auto"*) [ "$(cat "$DATA/automerge")" = stuck ] && exit 1; echo false > "$DATA/automerge" ;;
+  "pr merge --auto --squash --match-head-commit $(cat "$DATA/live") "*) echo true > "$DATA/automerge" ;;
+  *) echo "stand-in gh: unexpected call: $*" >&2; exit 9 ;;
+esac
+EOF
+chmod +x "$SH0"/*
+run_job0() {  # <automerge state> <reviews json> [<reviews at the second read>] [<head at the second read>]; exit code in $rc
+  D=$(case_dir); echo "$1" > "$D/automerge"; echo cccccccccccccccccccccccccccccccccccccccc > "$D/live"; echo "$2" > "$D/reviews.json"
+  rc=0
+  [ -n "${3:-}" ] && echo "$3" > "$D/reviews-later.json"
+  [ -n "${4:-}" ] && echo "$4" > "$D/live-later"
+  env -i PATH="$SH0:$PATH" HOME="$HOME" DATA="$D" REPO=khglynn/fixture PR_NUMBER=7 IN_MERGE_METHOD=squash \
+    PR_URL=https://github.com/khglynn/fixture/pull/7 bash --noprofile --norc -eo pipefail "$WORK/unqueue-job.sh" > "$D/stdout" 2>&1 || rc=$?
+}
+OLD='[{"state":"DISMISSED","commit_id":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","user":{"login":"github-actions[bot]"}}]'
+MINE='[{"state":"APPROVED","commit_id":"cccccccccccccccccccccccccccccccccccccccc","user":{"login":"github-actions[bot]"}}]'
+run_job0 true "$OLD"
+if [ "$rc" = 0 ] && grep -q "^gh pr merge --disable-auto" "$D/gh.log" && [ "$(cat "$D/automerge")" = false ]; then
+  ok "stand-in job 0: a queue left by an earlier head (its approval dismissed) comes off at once"
+else nope "stand-in job 0: an earlier head's queue stayed on (exit $rc)"; cat "$D/stdout" "$D/gh.log"; fi
+# Codex's round 1 on #14: the main job approves and queues this head between job 0's read and its
+# removal. Job 0 must see the approval on its second read and put the queue back.
+run_job0 true "$OLD" "$MINE"
+if [ "$rc" = 0 ] && grep -q "^gh pr merge --disable-auto" "$D/gh.log" && grep -q "^gh pr merge --auto --squash --match-head-commit c" "$D/gh.log" \
+   && [ "$(cat "$D/automerge")" = true ]; then
+  ok "stand-in job 0: a queue the main job earned while job 0 was removing it goes back on, pinned to that head"
+else nope "stand-in job 0: a queue the main job earned meanwhile stayed off (exit $rc)"; cat "$D/stdout" "$D/gh.log"; fi
+# Round 2: Dependabot pushed again (head d...) and the main job approved and queued that newer head while job 0 was
+# removing the queue. The second read must look at the newer head, and put its queue back pinned to it.
+NEWER='[{"state":"APPROVED","commit_id":"dddddddddddddddddddddddddddddddddddddddd","user":{"login":"github-actions[bot]"}}]'
+run_job0 true "$OLD" "$NEWER" dddddddddddddddddddddddddddddddddddddddd
+if [ "$rc" = 0 ] && grep -q "^gh pr merge --auto --squash --match-head-commit d" "$D/gh.log" && [ "$(cat "$D/automerge")" = true ]; then
+  ok "stand-in job 0: ...and when a newer head was approved meanwhile, that newer head's queue goes back on"
+else nope "stand-in job 0: a newer approved head was left unqueued (exit $rc)"; cat "$D/stdout" "$D/gh.log"; fi
+run_job0 true "$MINE"
+if [ "$rc" = 0 ] && ! grep -q "disable-auto" "$D/gh.log"; then
+  ok "stand-in job 0: a queue the main job already set for this very head is left alone"
+else nope "stand-in job 0: it took off a queue this head had earned (exit $rc)"; cat "$D/stdout" "$D/gh.log"; fi
+run_job0 false "$OLD"
+if [ "$rc" = 0 ] && ! grep -q "disable-auto" "$D/gh.log"; then ok "stand-in job 0: nothing queued now, nothing touched"
+else nope "stand-in job 0: an unqueued PR was touched (exit $rc)"; cat "$D/gh.log"; fi
+run_job0 unreadable "$OLD"
+if [ "$rc" != 0 ]; then ok "stand-in job 0: a pull request it cannot read fails the job (step 1b still runs)"
+else nope "stand-in job 0: an unreadable PR passed quietly"; fi
+run_job0 stuck "$OLD"
+if [ "$rc" != 0 ]; then ok "stand-in job 0: a queue that will not come off fails the job"
+else nope "stand-in job 0: a queue that would not come off passed quietly"; fi
 
 # The scan step's own shell, before any scanner runs.
 D=$(case_dir); run_step "$WORK/osv.sh" IN_OSV_SCAN=false

@@ -758,7 +758,7 @@ say "the watch is off by default" \
     "$(python3 -c 'import yaml;d=yaml.safe_load(open(".github/workflows/dependabot-automerge.yml"));print((d.get("on") or d.get(True))["workflow_call"]["inputs"]["watch-minutes"]["default"])')" "0"
 # shellcheck disable=SC2016  # the ${{ }} and $IN_WATCH_MINUTES below are literal workflow text
 say "…the job ceiling is 10 when it is off and 25 when it is on" \
-    "$(grep -E '^[[:space:]]+timeout-minutes:' "$WF" | sed 's/^[[:space:]]*//')" \
+    "$(python3 -c 'import sys,yaml;print("timeout-minutes: "+str(yaml.safe_load(open(sys.argv[1]))["jobs"]["automerge"]["timeout-minutes"]))' "$WF")" \
     'timeout-minutes: ${{ inputs.watch-minutes > 0 && 25 || 10 }}'
 # shellcheck disable=SC2016  # literal workflow text, not shell expansions
 if grep -qE 'if \[ "\$IN_WATCH_MINUTES" -gt 0 \]; then' "$WF" \
