@@ -583,17 +583,30 @@ What the step does, and why each part is that way:
   or OSV was unreachable. OSV-Scanner exits 127 then and still writes a JSON file, so the step
   trusts the exit code, and checks the scanner's log says it read at least one package from each
   file.
-- **A new head starts unqueued (step 1b).** A Dependabot rebase keeps the auto-merge an
-  earlier head queued, since GitHub drops it on a push only from someone without write
-  access. Left alone, the new head would merge on CI alone while this run was still scanning
-  (the gap a Codex review found in round 2). So the run's first real step takes the queue off,
-  and the approval step puts it back only once this head has passed everything, OSV
-  included. A read or removal that fails turns the run red and labels it. **What's left:** a
-  few seconds, from Dependabot's push to that step (a job start and one API call), inside
-  which the new head's required CI would have to start and finish. Closing that too needs a
-  required check this workflow reports itself, which means a `statuses: write` grant in
-  every stub and the check added to every enrolled repo's ruleset. That's a bigger change,
-  not made here.
+- **A new head starts unqueued (job 0 and step 1b).** A Dependabot rebase keeps the
+  auto-merge an earlier head queued, since GitHub drops it on a push only from someone
+  without write access. Left alone, the new head would merge on CI alone, unclassified and
+  unscanned (the gap a Codex review found in round 2, 2026-11-12). Step 1b, the main job's
+  first real step, takes the queue off, and the approval step puts it back only once this
+  head has passed everything, OSV included. A read or removal that fails turns the run red
+  and labels it.
+
+  Step 1b alone was not enough, seen 2026-12-20: it runs only once the main job has a
+  runner, and on a private repo that is Kevin's own pool, shared with the PR's CI. On
+  sheet-music#25 the new head's CI got the runner first and went green, GitHub merged it,
+  and step 1b started three minutes later. (Harmless that time: terser 5.51.4.) So **job 0**,
+  `unqueue`, does the same thing without waiting for anything: it runs only when GitHub's
+  own event says a merge is queued on a PR that just got a new head, on GitHub's runner,
+  with no concurrency group, and takes the queue off unless this workflow already approved
+  that exact head. **What it costs:** on a private repo that one job is billed, the one
+  exception to "private repos never use GitHub's runners". It fires only for a rebase that
+  lands while a merge is queued, 3 of 90 Dependabot pull requests in the month to
+  2026-12-20 (2 private), so about two billed minutes a month. If GitHub refuses to start
+  it (the budget's stop), the run stays green and step 1b still runs. **What's left:** the
+  seconds from Dependabot's push to job 0's one API call. Closing that too needs a required
+  check this workflow reports itself, which means a `statuses: write` grant in every stub
+  and the check added to every enrolled repo's ruleset. That's a bigger change, not made
+  here.
 - **Pinned to v2.7.0 by version and SHA-256**, the way fetch-metadata is pinned by commit.
   v2.7.1 had been out three days, so the pin takes the same 7-day soak the updates get.
   `bin/lib/check-osv.sh --live` re-downloads it in CI and checks the sum against the release's

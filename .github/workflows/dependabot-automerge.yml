@@ -177,6 +177,69 @@ on:
 # runs with the same three scopes, and does the same things, as before 2026-09-22.
 
 jobs:
+  # ---------------------------------------------------------------------------------
+  # 0. A NEW HEAD LOSES AN EARLIER HEAD'S QUEUED MERGE AT ONCE (added 2026-12-20).
+  #
+  # Step 1b below does this too, but only once the main job has a runner, and on a private
+  # repo that runner is Kevin's own pool, shared with the PR's CI. On 2026-12-20 that order
+  # failed: sheet-music#25 had auto-merge queued for one head, Dependabot force-pushed a
+  # newer terser, the new head's CI got the pool's runner first and went green at 23:13:51,
+  # GitHub merged it at 23:13:56, and the job that would have taken the queue off started
+  # at 23:17:02. The head that merged was never classified or OSV-scanned. Step 1b's "a
+  # window of seconds" held only while a runner was free; under a burst of rebases the
+  # window is however long the pool takes.
+  #
+  # So this job, which waits for nothing: it runs only when GitHub's own event says a merge
+  # is queued on a PR that just got a new head (`auto_merge` in the event, read without a
+  # runner), and it runs on GitHub's runner with no concurrency group, so neither the pool
+  # nor an earlier run of this workflow can hold it up. It does one thing: unless this
+  # workflow already approved the head the PR holds now (step 5 approves a head, then
+  # queues it), it takes the queue off. The main job then classifies and scans the new head
+  # and queues it again if it passes, exactly as before.
+  #
+  # Cost: on a private repo this one job is billed (GitHub's runners are otherwise off for
+  # private repos, 2026-11-15). It fires only for a rebase that lands while a merge is
+  # queued: 3 of 90 Dependabot pull requests from 2026-11-20 to 12-20, 2 of them private,
+  # so about two billed minutes a month. If GitHub refuses to start it (the budget's stop),
+  # `continue-on-error` keeps the run green and step 1b is still there behind it.
+  # ---------------------------------------------------------------------------------
+  unqueue:
+    if: >-
+      github.event.pull_request.user.login == 'dependabot[bot]' &&
+      github.event.action != 'opened' &&
+      github.event.pull_request.auto_merge != null
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    continue-on-error: true
+    defaults:
+      run:
+        shell: bash
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      REPO: ${{ github.repository }}
+      PR_URL: ${{ github.event.pull_request.html_url }}
+      PR_NUMBER: ${{ github.event.pull_request.number }}
+    steps:
+      - name: Take an earlier head's queued auto-merge off at once
+        run: |
+          set -uo pipefail
+          state=$(timeout 60 gh api "repos/$REPO/pulls/$PR_NUMBER" --jq '[.head.sha, (.auto_merge != null)] | @tsv' 2>/dev/null) \
+            || { echo "::error title=Could not read the pull request::step 1b in the main job will try again"; exit 1; }
+          live=${state%%$'\t'*}; queued=${state#*$'\t'}
+          if [ "$queued" != true ]; then echo "no auto-merge queued on $live now"; exit 0; fi
+          # The queue is this head's own only when this workflow approved this exact head.
+          mine=$(timeout 60 gh api --paginate "repos/$REPO/pulls/$PR_NUMBER/reviews?per_page=100" \
+            --jq "[.[] | select(.state == \"APPROVED\" and .commit_id == \"$live\" and .user.login == \"github-actions[bot]\")] | length" 2>/dev/null) \
+            || { echo "::error title=Could not read the reviews::step 1b in the main job will try again"; exit 1; }
+          if [ "$(printf '%s\n' "$mine" | awk '{s += $1} END {print s + 0}')" -gt 0 ]; then
+            echo "auto-merge is queued for $live, which this workflow already approved; left alone"; exit 0
+          fi
+          if timeout 60 gh pr merge --disable-auto "$PR_URL"; then
+            echo "auto-merge taken off: it was queued for an earlier head, and $live is not decided yet"
+          else
+            echo "::error title=Could not take off auto-merge::step 1b in the main job will try again"; exit 1
+          fi
+
   automerge:
     # Belt and suspenders. The caller's trigger fires for every PR in the repo; this job
     # only ever acts on pull requests Dependabot itself opened.
@@ -298,10 +361,12 @@ jobs:
       # land it. This step takes the queue off first, before anything slow; step 5 puts it
       # back only once this head has passed every check below, OSV's included.
       #
-      # What's left is a window of seconds: from Dependabot's push to this step, a job start
-      # and one API call. The new head's required CI has to start and finish inside it.
-      # Closing that too takes a required check this workflow reports itself, which every
-      # enrolled repo's ruleset and stub would need (repo-standards README, 2026-11-12).
+      # This step waits for this job's runner, which on a private repo is Kevin's pool, shared
+      # with the PR's CI; on 2026-12-20 the CI won that race and merged an unscanned head. Job
+      # 0 (`unqueue`, above) now does the same without waiting; this step stays as the second
+      # line, for when GitHub won't start job 0. What's left after both is the seconds from
+      # Dependabot's push to job 0's one API call (repo-standards README, "A new head starts
+      # unqueued").
       #
       # A read or a removal that fails turns the run red (the last step labels it), since
       # an earlier queue left standing is exactly the case this is for.
