@@ -274,11 +274,10 @@ def render_table(rows, owner, since, cap, out, method="jobs", note="", today=Non
     print("|---|---|---|---|---|---|---|---|---|---|---|---|", file=out)
     for r in rows:
         mins = "—" if r.get("minutes") is None else str(r["minutes"])
-        if r.get("minutes"):
-            if r.get("visibility") != "PRIVATE":
-                mins += " (public, free)"
-            if r.get("capped"):
-                mins += " ⚠ capped"
+        if r.get("minutes") and r.get("visibility") != "PRIVATE":
+            mins += " (public, free)"
+        if r.get("capped"):
+            mins += " ⚠ capped"
         print("| `%s` | %s | %s | %s | %s | %s | %s | %s | %s | %s | %s | %s |"
               % (r["name"], r["visibility"], r["pushed"], r["manifest"], r["dependabot"],
                  r["stub"], r["auto_merge"], r.get("approve_cell", "?"), r["checks"],

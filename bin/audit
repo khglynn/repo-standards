@@ -132,14 +132,14 @@ APPROVE_JQ='if has("approve") and .approve != null then (.approve|tostring) else
 # calls whatever the flags said, while telling you "this audit needs about 1,600" — so the
 # two cheap escape hatches the README recommends for a short budget, `--skip-actions` and
 # a small `--cap`, were blocked by a refusal whose stated reason was about a run nobody
-# had asked for. What each mode really costs, measured 2026-09-14: the enrolment half is
-# about four calls a repo (~170 for this account), and the Actions half is one call per
-# completed run, so the cap is the ceiling that matters.
+# had asked for. What each mode really costs: the enrolment half is about four calls a repo
+# (about 200 for this account), and the Actions half is one call per run it times, so the cap
+# is the ceiling that matters (2,582 runs at the default cap, 2026-12-24).
 if [ "$SKIP_ACTIONS" = "yes" ]; then
   NEED=200
 else
-  NEED=$(( 200 + CAP * 5 ))     # 5 is a generous busy-repo count; 300 → the familiar 1,600
-  if [ "$NEED" -gt 1600 ]; then NEED=1600; fi
+  NEED=$(( 200 + CAP * 10 ))    # as if ten repos reached the cap
+  if [ "$NEED" -gt 3000 ]; then NEED=3000; fi
 fi
 # The open-loops scan, measured 2026-09-22 against this account: about 250 calls (one rules
 # read and up to three security reads per repo, plus the checks of the pull requests that
@@ -154,7 +154,7 @@ else
       echo "GitHub's hourly API budget is too low (${left:-0} calls left). This run needs" >&2
       echo "about $NEED. Come back after ${when:-the reset}, or spend less now:" >&2
       echo "  bin/audit --skip-actions --skip-loops   the enrolment half only, about 200 calls" >&2
-      echo "  bin/audit --cap 30 --skip-loops         a sampled minutes estimate, about 350" >&2
+      echo "  bin/audit --cap 30 --skip-loops         a sampled minutes estimate, about 500" >&2
       exit 2 ;;
   esac
 fi

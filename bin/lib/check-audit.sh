@@ -9,8 +9,8 @@
 #    EXTRACTED FROM bin/audit rather than retyped, the way check-classifier.sh does it.
 #
 # 2. THE DIGEST'S WORDING. `--digest` is the only output a person reads every week. These
-#    assertions are about what must always be in it (the counts, the budget, one line per
-#    repo that needs something) and what must never be (angle brackets, which Slack turns
+#    assertions are about what must always be in it (the counts, the budget, the repos
+#    that need something) and what must never be (angle brackets, which Slack turns
 #    into link markup — that bug already shipped once, BUILD-LOG 2026-09-11).
 #
 # 3. THE CLOCK. Every assertion below pins `--today 2026-09-14`. The projection divides
@@ -317,6 +317,10 @@ say "a repo with nothing but skipped and free builds is not 'partial'" \
 say "an unread public repo puts no doubt on the figure" \
     "$(printf '%s\n%s\n' "$READ" "$(jq -c '.name="site" | .visibility="PUBLIC" | .errors=["x"] | .capped=true' <<< "$READ")" \
         | render --mode json | jq -c '[.minutes.short, .minutes.capped]')" "[[],[]]"
+# …but a repo with more builds than were timed says so beside its zero, in the table too.
+if grep -qF -- "| 0 ⚠ capped |" <<< "$(jq -c '.capped=true' <<< "$MINE" | render --mode table)"; then
+  pass "a partly measured zero is marked in the table"
+else nope "the table shows a partly measured zero as a plain one"; fi
 ODD=$(jq -c '.unknown={"ubuntu-latest-8-core": 12}' <<< "$MINE")
 ODDS="12 build minutes ran on machines this check doesn't recognise (ubuntu-latest-8-core in wkt), so they are not in the figure."
 if grep -qF -- "$ODDS" <<< "$(render --mode digest <<< "$ODD")"; then pass "the digest names a machine it can't place"

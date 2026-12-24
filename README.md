@@ -321,9 +321,9 @@ of them are the security-fixes-only shape, how many of that number are — plus 
 update pull requests are sitting open and how old the oldest one is — then one line per repo that
 has something waiting.
 
-**Has anything quietly fallen out of the standard?** Any repo that is half set up gets its
-own line saying which half is missing. A week where nothing drifted has no such lines at
-all, which is the point.
+**Has anything quietly fallen out of the standard?** The headline counts the repos that are
+half set up. The first is named in the "To act:" line with what it is missing; any others get
+a line of their own. A week where nothing drifted has neither, which is the point.
 
 **Is the free build-time allowance about to run out?** Every private repo shares a pool of
 3,000 GitHub Actions minutes a month. The digest says roughly how many are gone and, at the
@@ -469,7 +469,7 @@ Six of the 39 repos are forks (`google_workspace_mcp`, `okta-mcp-server`,
 config is upstream's; overwriting it buys a merge conflict on every sync. The audit gives
 them their own status word so they never show up as drift to chase. GitHub no longer marks
 `google_workspace_mcp` as a fork (seen 2026-12-24), so `upstream_copy()` in
-`bin/lib/verdict.sh` names it.
+`bin/lib/verdict.sh` names it, for the audit and for `enroll`.
 
 **2026-09-11 — this workflow never pushes to a pull-request branch. `update-branch` was
 removed the same day it was written.**
