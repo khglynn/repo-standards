@@ -534,7 +534,7 @@ on CI.
 
 ## 2026-09-14 overnight — `bin/audit` Phase 2 (session: audit-phase2 builder, Opus 5)
 
-Brief: `claude-plans/dependabot-verdicts/brief-audit-phase2.md`, spec `khglynn/repo-standards#1`.
+Spec: `khglynn/repo-standards#1`.
 Banking as I go; this section grows downward and the findings land here before the commits do.
 
 **Environment confirmed before starting:** `gh` authed as `khglynn` (scopes `admin:org, gist, repo,
@@ -656,8 +656,6 @@ Two fixes, because one was not enough:
   fires on this repo's own `ci.yml` and gets tuned out.
 
 ## 2026-09-14 02:27–07:05 CDT — Codex fixes landed, the final verdict shape proven, the builder resumed
-
-(Clock note: the stamps written earlier tonight in `claude-plans/dependabot-verdicts/` say "00:2x CT"; the machine clock and the commit times put those events at 02:2x CDT. The lead's earlier notes were two hours early.)
 
 - **02:27** Codex (`cx-20260914-022445`) returned SHIP WITH CHANGES on the approve-step change; all four applied in f321bef. (1) The step re-reads the PR's live head and stops if it moved since the event, and the approval is created with `commit_id` pinned to the classified head (`POST pulls/{n}/reviews`), so it can never bless a push that arrived mid-run. (2) The "already approved" check matches `github-actions[bot]` with `type == Bot` exactly; the old substring test would have accepted a human named `github-actions-fan`. (3) The review scan paginates (`--paginate --slurp`, `.[][]`) instead of reading the oldest 30. (4) `bin/enroll` sends only `can_approve_pull_request_reviews=true`; the old PUT also forced `default_workflow_permissions=read`, which would have silently downgraded a repo whose workflows rely on the write default. Verified live on list-maker: the narrowed PUT left `default_workflow_permissions` exactly as it was.
 - **02:33** The final seven-line verdict shape observed on a real PR for the first time. eachie #161 (stripe 20.0.0 → 22.4.0, tests failing) was relabelled from Kevin's login at 02:32:59; the eachie routine fired by itself and the verdict landed in #dependabot at 02:33:57: "Verdict: Merge after a fix. Risk: medium." / "What changed: The new version talks to Stripe using a newer payment interface than the one the app asks for." / "Why that's safe: This is the code that charges customer cards, so it needs a one-line update and a real payment test." / "Tests: failed: the app asks for an older Stripe interface the new version no longer allows." / "To act: reply here with @Claude fix and merge eachie #161". Plain English, under 100 words, no angle brackets. Acceptance criterion 4 met.
