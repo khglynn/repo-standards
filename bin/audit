@@ -32,9 +32,9 @@
 # from any machine. Written 2026-09-11; Actions columns and the digest added 2026-09-14
 # (spec: khglynn/repo-standards#1).
 #
-# ONE COST TO KNOW ABOUT: a full run costs roughly 1,600 API calls, a third of GitHub's
-# hourly 5,000, almost all of it measuring Actions minutes. Weekly is free; iterating on
-# it three times in an hour is not, and the fourth run will find the budget gone. Use
+# ONE COST TO KNOW ABOUT: a full run costs roughly 3,000 API calls (2026-12-24), over half of
+# GitHub's hourly 5,000, almost all of it measuring Actions minutes. Weekly is free; a second
+# one in the same hour is not, and will find the budget gone. Use
 # `--skip-actions` while you are working on anything else, or `--cap 50` to sample. When
 # the budget IS short the run falls back to a cheaper, lower-reading measurement and says
 # so in its output rather than silently producing a smaller number.

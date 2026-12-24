@@ -503,8 +503,7 @@ def main():
 
     # Phase 2: every run's cost, one flat pool across all repos.
     #
-    # ~1,300 runs a month means ~1,600 API calls for a whole-account audit, a third of the
-    # hourly 5,000. Fine weekly, and easy to blow through while iterating — so check the
+    # 2,582 runs were timed on 2026-12-24, over half of the hourly 5,000 calls. Fine weekly, and easy to blow through while iterating — so check the
     # budget BEFORE spending it rather than discovering it a thousand calls in.
     tasks = [(name, rid) for name, r in results.items() for rid in r["run_ids"]]
     method = args.method

@@ -252,9 +252,9 @@ end; the audit will flag it as `drift: still has its own private copy of the mer
 bin/audit
 ```
 
-Read-only, writes nothing. About two and a half minutes across 40 repos (measured
-2026-09-14) — most of that is measuring Actions minutes, which costs roughly 1,600 API
-calls, a third of GitHub's hourly allowance. The open-loops scan adds about 250 calls and
+Read-only, writes nothing. About eight minutes across 51 repos in the weekly job (measured
+2026-12-24) — most of that is measuring Actions minutes, which costs roughly 3,000 API
+calls, over half of GitHub's hourly allowance. The open-loops scan adds about 250 calls and
 half a minute (measured 2026-09-22; `--skip-loops` leaves it out, and says so in the
 output). `bin/audit --skip-actions` does the
 enrolment half in about 40 seconds and spends almost nothing, and `--cap 30` samples the
@@ -660,14 +660,14 @@ says.
 
 **2026-12-24 — only GitHub's own machines cost anything, and the job record says which they
 are.** The weekly message said about 9,792 of the free 3,000 build minutes were gone and the
-rest of the month was billed. Nearly all of those builds had run on Kevin's own computers,
-which GitHub doesn't bill (*GitHub Actions billing*, read that day): the audit knew them only
-by the label `self-hosted`, and theirs are `kevin-pc`, `gabby-pc` and `gabby-box`. It reads
-each job's runner group now, "GitHub Actions" or "Default", so a new computer needs no change
-here. The allowance itself is money, $18 a month; 3,000 is what that buys in standard Linux
-minutes. The same message told Kevin to finish setting up a repo that merges only through a review
-of its own, by turning on the switch that would let updates around it. The `own gate` status
-is for that.
+rest of the month was billed. The real figure was about 1: those builds had run on Kevin's
+own computers, which GitHub doesn't bill (*GitHub Actions billing*, read that day). The audit
+knew them only by the label `self-hosted`, and theirs are `kevin-pc`, `gabby-pc` and
+`gabby-box`. It reads each job's runner group now, "GitHub Actions" or "Default", so a new
+computer needs no change here. The allowance itself is money, $18 a month; 3,000 is what that
+buys in standard Linux minutes. The same message told Kevin to finish setting up a repo that
+merges only through a review of its own, by turning on the switch that would let updates
+around it. The `own gate` status is for that.
 
 ---
 
