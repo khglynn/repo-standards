@@ -53,6 +53,8 @@
 #                    account-wide Dependabot security alerts and fixes; just not kept
 #                    current, and nothing merges by itself. A perfectly fine resting state
 #                    for a repo nobody deploys.
+#   own gate       — merges only through a review gate of its own (the list is own_gate() in
+#                    bin/lib/verdict.sh), so its updates wait for that on purpose.
 #   drift: …       — half-enrolled, and the reason says which half. This is the column
 #                    that makes drift impossible to not notice.
 #
@@ -172,10 +174,9 @@ TMP=$(mktemp -d); trap 'rm -rf "$TMP"' EXIT
 printf '%s\n' "$dependabot_prs" > "$TMP/prs.tsv"
 
 # --- the Actions pass: approve switch, minutes this billing month, workflow hygiene.
-# It runs ONCE for every repo, concurrently, before the loop below — one `/timing` call
-# per run and the account does ~1,300 runs a month, which inside a serial bash loop is
-# twenty minutes. See bin/lib/actions-scan.py for why the minutes are wall-clock and why
-# the billing endpoints are not called.
+# It runs ONCE for every repo, concurrently, before the loop below: one call per run, which
+# inside a serial bash loop is twenty minutes and more. See bin/lib/actions-scan.py for what
+# counts as a billed minute and why the billing endpoints are not called.
 echo '{"repos":{}}' > "$TMP/scan.json"
 if [ "$SKIP_ACTIONS" = "no" ]; then
   echo "Measuring Actions usage since $SINCE (this is the slow part)…" >&2
@@ -328,9 +329,11 @@ print((datetime.datetime.now(datetime.timezone.utc)-d).days)" "$oldest")
   fi
 
   # --- the verdict, from bin/lib/verdict.sh. Every branch and the reasoning behind it
-  # lives there; it is a pure function of these eight strings so it can actually be tested.
+  # lives there; it is a pure function of these nine strings so it can actually be tested.
+  gated=no
+  if own_gate "$R"; then gated=yes; fi
   status=$(verdict "$unreadable" "$is_fork" "$has_stub" "$approve" \
-                   "$has_dependabot" "$has_manifest" "$auto_merge" "$checks")
+                   "$has_dependabot" "$has_manifest" "$auto_merge" "$checks" "$gated")
 
   pushed_day=${pushed_at%%T*}
   jq -nc --arg name "$name" --arg visibility "$visibility" --arg pushed "$pushed_day" \
@@ -345,9 +348,9 @@ print((datetime.datetime.now(datetime.timezone.utc)-d).days)" "$oldest")
       approve:(if ($scan|has("approve")) then $scan.approve else null end),
       approve_cell:$approve_cell,
       minutes:($scan.minutes // null), runs:($scan.runs // null),
-      free_runs:($scan.free_runs // null),
+      free_runs:($scan.free_runs // null), skipped_runs:($scan.skipped_runs // null),
       timed:($scan.timed // null), capped:($scan.capped // false),
-      runners:($scan.runners // []),
+      runners:($scan.runners // []), unknown:($scan.unknown // {}),
       missing_timeout:($scan.missing_timeout // []),
       double_trigger:($scan.double_trigger // []),
       unparsed:($scan.unparsed // []), parser:($scan.parser // null),

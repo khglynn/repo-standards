@@ -12,8 +12,9 @@ lockfile is. Wording that matters that much wants to sit in one place where it c
 end-to-end, not assembled from `echo` lines scattered through a loop.
 
 THE PRIVATE-MINUTES ARITHMETIC
-Public repositories cost nothing, so they are shown and excluded from the total. The
-allowance is 3,000 minutes a month. Projection is deliberately the simplest possible:
+Public repositories cost nothing, so they are shown and excluded from the total, and so do
+builds on Kevin's own computers. The allowance is $18 a month, which GitHub's price for a
+standard Linux machine makes 3,000 minutes. Projection is deliberately the simplest possible:
 current usage divided by days elapsed, times days in the month. It assumes the rest of
 the month looks like the start of it, which is wrong in both directions — but a projection
 you can do in your head is one you can sanity-check, and this one is only ever used to
@@ -25,7 +26,7 @@ import datetime as dt
 import json
 import sys
 
-ALLOWANCE = 3000  # private-repo Actions minutes per month on this plan
+ALLOWANCE = 3000  # standard Linux minutes a month on GitHub's own machines, private repos
 BODY_LINES = 5    # most repo lines the digest may print before collapsing the rest
 WORD_CAP = 150    # …and the whole message's ceiling, which the repo list gives way to
 
@@ -55,7 +56,7 @@ def counts(rows):
     count is carried separately rather than re-derived from the strings downstream: one
     place decides what the word means.
     """
-    c = {"total": len(rows), "enrolled": 0, "enrolled_security_only": 0,
+    c = {"total": len(rows), "enrolled": 0, "enrolled_security_only": 0, "own_gate": 0,
          "security_only": 0, "forks": 0, "drifting": 0, "unreadable": 0}
     for r in rows:
         s = r["status"]
@@ -63,6 +64,8 @@ def counts(rows):
             c["enrolled"] += 1
             if "security fixes only" in s:
                 c["enrolled_security_only"] += 1
+        elif s.startswith("own gate"):
+            c["own_gate"] += 1
         elif s.startswith("security-only"):
             c["security_only"] += 1
         elif s.startswith("fork"):
@@ -80,6 +83,13 @@ def counts(rows):
 #   skipped — `--skip-actions`: no Actions calls were made at all
 #   none    — the Actions scan was attempted and returned nothing
 UNMEASURED = ("skipped", "none")
+
+
+def billable_runs(row):
+    """How many of a repo's runs could have cost something: not the kinds GitHub never
+    bills, and not the ones whose every job was skipped."""
+    return ((row.get("runs") or 0) - (row.get("free_runs") or 0)
+            - (row.get("skipped_runs") or 0))
 
 
 def minutes_picture(rows, since, method="jobs", today=None):
@@ -132,8 +142,7 @@ def minutes_picture(rows, since, method="jobs", today=None):
 
     private_seen = [r for r in rows if r.get("visibility") == "PRIVATE"]
     private_rows = [r for r in measured_rows if r.get("visibility") == "PRIVATE"]
-    billable = [r for r in private_rows
-                if (r.get("runs") or 0) - (r.get("free_runs") or 0) > 0]
+    billable = [r for r in private_rows if billable_runs(r) > 0]
     unread = bool(billable) and not any(r.get("timed") for r in billable)
 
     reason = None
@@ -152,7 +161,7 @@ def minutes_picture(rows, since, method="jobs", today=None):
         base.update({"private": None, "public": None, "daily": None, "projected": None,
                      "runout": None, "over": False,
                      "capped": [], "nonlinux": [], "selfhosted": [], "partial": [],
-                     "free_runs": 0})
+                     "short": [], "unknown": [], "free_runs": 0})
         return base
 
     private = sum(r.get("minutes") or 0 for r in measured_rows
@@ -177,14 +186,19 @@ def minutes_picture(rows, since, method="jobs", today=None):
     # past date; it cannot be reached, and an unreachable branch in the wording is a
     # sentence nobody will ever proof-read.
     over = private >= ALLOWANCE
-    capped = [r["name"] for r in measured_rows if r.get("capped")]
-    # SELF is a self-hosted runner: real minutes, billed at nothing, and nothing to do
-    # with the 2x/10x multiplier note. It gets its own line rather than being filed under
-    # "non-Linux".
+    # Private ones only, here and in `unknown` and `short` below: nothing about a public
+    # repo's builds can change the figure.
+    capped = [r["name"] for r in private_rows if r.get("capped")]
+    # SELF is one of Kevin's own computers: real minutes, billed at nothing, and nothing to
+    # do with the note about GitHub's dearer machines. It gets its own line.
     nonlinux = sorted({x for r in measured_rows
                        for x in (r.get("runners") or []) if x not in ("UBUNTU", "SELF")})
     selfhosted = sorted({r["name"] for r in measured_rows
                          if "SELF" in (r.get("runners") or [])})
+    # Minutes on a machine actions-scan.py could neither price nor call Kevin's. They are in
+    # no total.
+    unknown = sorted((r["name"], machine, mins) for r in private_rows
+                     for machine, mins in (r.get("unknown") or {}).items())
     # A repo that ran BILLABLE builds this month but had none of them timed carries a 0
     # that is an absence, not a measurement — same trap one level down. So does one whose
     # scan logged an error. Both make the total a floor rather than a figure.
@@ -195,15 +209,17 @@ def minutes_picture(rows, since, method="jobs", today=None):
     # not a run that went unread.
     partial = sorted({r["name"] for r in measured_rows
                       if r.get("errors")
-                      or ((r.get("runs") or 0) - (r.get("free_runs") or 0) > 0
-                          and not r.get("timed"))})
+                      or (billable_runs(r) > 0 and not r.get("timed"))})
+    # The repos whose missing reading could change the figure.
+    private_names = {r["name"] for r in private_seen}
+    short = sorted((set(unmeasured) | set(partial)) & private_names)
     free_runs = sum(r.get("free_runs") or 0 for r in measured_rows)
     base.update({"free_runs": free_runs})
     base.update({"private": private, "public": public, "daily": daily,
                  "projected": int(round(projected)), "runout": runout,
                  "over": over,
                  "capped": capped, "nonlinux": nonlinux, "selfhosted": selfhosted,
-                 "partial": partial})
+                 "partial": partial, "short": short, "unknown": unknown})
     return base
 
 
@@ -247,6 +263,8 @@ def render_table(rows, owner, since, cap, out, method="jobs", note="", today=Non
     summary = ("%d active repos under `%s`: %s, %d security-only, "
                "%d forks, **%d drifting**" % (c["total"], owner, enrolled_txt,
                                               c["security_only"], c["forks"], c["drifting"]))
+    if c["own_gate"]:
+        summary += ", %d merging through its own gate" % c["own_gate"]
     if c["unreadable"]:
         summary += ", **%d unreadable**" % c["unreadable"]
     print(summary + ".", file=out)
@@ -315,25 +333,27 @@ def render_table(rows, owner, since, cap, out, method="jobs", note="", today=Non
             print("⚠ Read only partly in: %s — their minutes are LOW by whatever could not "
                   "be read." % ", ".join("`%s`" % x for x in m["partial"]), file=out)
         if m["capped"]:
-            print("⚠ Run cap of %d hit in: %s — those repos' minutes are LOW by however much "
-                  "the untimed runs cost." % (cap, ", ".join("`%s`" % x for x in m["capped"])),
-                  file=out)
+            print("⚠ More runs than were timed (at most %d a repo) in: %s — those repos' "
+                  "minutes are LOW by whatever the untimed runs cost."
+                  % (cap, ", ".join("`%s`" % x for x in m["capped"])), file=out)
         if m["selfhosted"]:
-            print("Note: self-hosted runners seen (%s); GitHub bills none of their minutes, "
-                  "so they are counted as free here."
+            print("Note: builds on Kevin's own computers seen (%s); GitHub bills none of "
+                  "their minutes, so they are not counted."
                   % ", ".join("`%s`" % x for x in m["selfhosted"]), file=out)
+        for name, machine, mins in m["unknown"]:
+            print("⚠ `%s`: %d minutes on a machine this check does not recognise (`%s`), left "
+                  "out of the total. If it is GitHub's, add its price to RATES in "
+                  "`bin/lib/actions-scan.py`." % (name, mins, machine), file=out)
         if m["nonlinux"]:
-            print("Note: non-Linux runners seen (%s); their 2x (Windows) / 10x (macOS) "
-                  "multipliers are applied. Larger runners bill per-minute rates this cannot "
-                  "see." % ", ".join(m["nonlinux"]), file=out)
+            print("Note: GitHub's non-Linux machines seen (%s); a minute there counts as what "
+                  "it costs next to Linux (Windows 1.7, macOS 10.3)."
+                  % ", ".join(m["nonlinux"]), file=out)
         if m.get("free_runs"):
-            print("Dependabot's own update runs are excluded — %d of them this month. GitHub "
-                  "does not bill those on standard runners (GitHub Docs, *Dependabot on "
-                  "GitHub Actions runners*, read 2026-09-14); counting them had `ynai` "
-                  "reading 15 minutes when its real cost was nil."
-                  % m["free_runs"], file=out)
-        print("_Rebuilt from each job's start and finish, rounded up to the minute the way "
-              "GitHub bills, times the runner multiplier. The billing endpoints would settle "
+            print("Dependabot's own update runs and Pages builds are excluded — %d of them "
+                  "this month. GitHub does not bill those (GitHub Docs, *GitHub Actions "
+                  "billing*, read 2026-12-24)." % m["free_runs"], file=out)
+        print("_Rebuilt from the start and finish of each job on GitHub's own machines, "
+              "rounded up to the minute the way GitHub bills. The billing endpoints would settle "
               "it but need token scopes this token does not have and should not be given for "
               "a read-only monitor, so nothing here reads them._", file=out)
     print(file=out)
@@ -410,6 +430,9 @@ def render_table(rows, owner, since, cap, out, method="jobs", note="", today=Non
           file=out)
     print("_bumps arrive, and the security ones merge themselves once the required check is green._",
           file=out)
+    print("_`own gate` means the repo merges only through a review of its own, so its updates_",
+          file=out)
+    print("_wait for that on purpose and Actions is not meant to approve them._", file=out)
     print("_To move a repo from security-only to enrolled: `bin/enroll %s/<name> --ci-check "
           "<check>`._" % owner, file=out)
 
@@ -920,11 +943,11 @@ def render_digest(rows, owner, since, cap, out, method="jobs", note="", today=No
         else:
             budget += (" At this rate the month ends near %d, inside the free pool."
                        % m["projected"])
-        short = len(m["unmeasured"]) + len(m["partial"])
-        if short:
-            budget += (" %d of %d %s could not be measured, so the real figure is higher "
-                       "and that date could be sooner."
-                       % (short, len(rows), _plural(len(rows), "repo")))
+        if m["short"]:
+            budget += (" %d private %s could not be measured, so the real figure may be higher%s."
+                       % (len(m["short"]), _plural(len(m["short"]), "repo"),
+                          " and that date could be sooner" if m["runout"] and not m["over"]
+                          else ""))
     head.append(budget)
 
     # ---- one line per repo that needs something
@@ -934,9 +957,14 @@ def render_digest(rows, owner, since, cap, out, method="jobs", note="", today=No
     # exactly as much as one does.
     unknown = [r for r in rows if r["status"].startswith("unknown")]
     collapse_unknown = len(unknown) > 2
+    # The half-set-up repos, in the order the lines below are printed. The first is the one
+    # "To act:" names, with what is missing, so its own line here says only what is waiting.
+    drifters = sorted([r for r in rows if r["status"].startswith("drift")],
+                      key=lambda x: (-(x.get("pr_count") or 0), x["name"]))
     body = []
     for r in sorted(rows, key=lambda x: (-(x.get("pr_count") or 0), x["name"])):
-        drift = r["status"].startswith("drift") or r["status"].startswith("unknown")
+        drift = ((r["status"].startswith("drift") and r is not drifters[0])
+                 or r["status"].startswith("unknown"))
         if collapse_unknown and r["status"].startswith("unknown") and not r.get("pr_count"):
             continue
         if not drift and not r.get("pr_count"):
@@ -981,8 +1009,16 @@ def render_digest(rows, owner, since, cap, out, method="jobs", note="", today=No
         tail.append("Note: %d build %s could not be read, so the notes above do not cover "
                     "them." % (nf, _plural(nf, "file")))
     if m["capped"]:
-        tail.append("Note: %s ran more builds than were measured, so the minutes read "
+        tail.append("Note: %s ran more builds than were measured, so the minutes may read "
                     "low." % ", ".join(m["capped"]))
+    if m["unknown"]:
+        # Named, because the two quiet answers are both wrong: priced, it is the false alarm
+        # of 2026-12-24 again; free, it hides a bill.
+        tail.append("Note: %d build minutes ran on machines this check doesn't recognise "
+                    "(%s), so they are not in the figure."
+                    % (sum(mins for _, _, mins in m["unknown"]),
+                       _names(["%s in %s" % (machine, name)
+                               for name, machine, _ in m["unknown"]])))
     if m["measured"] and (method == "timing" or note):
         tail.append("Note: the build-time figure was measured the quick way this week and "
                     "reads low.")
@@ -1014,18 +1050,13 @@ def render_digest(rows, owner, since, cap, out, method="jobs", note="", today=No
 
     # ---- the one thing worth doing
     act = None
-    # Sorted the way the body is, not the way `gh repo list` happened to answer: the
-    # first drifter in API order can easily be the least urgent one while a worse repo
-    # goes unnamed.
-    drifters = sorted([r for r in rows if r["status"].startswith("drift")],
-                      key=lambda x: (-(x.get("pr_count") or 0), x["name"]))
     if drifters:
-        # The repo's own line above already carries the diagnosis in full. Repeating it
-        # here cost 22 words of a 150-word message and told the reader nothing twice, so
-        # this line does the other half of the job: what to do, and where.
+        # What is missing is said here, in full. This used to say "its line above says what
+        # is missing", and the lines above are the first thing the word cap cuts: on
+        # 2026-12-24 the message sent Kevin to a line it had left out.
         d = drifters[0]
-        act = ("To act: finish setting up %s — its line above says what is missing."
-               % d["name"])
+        act = ("To act: finish setting up %s — %s."
+               % (d["name"], d["status"].split(":", 1)[-1].strip()))
     elif loop_lines and loop_act(loops):
         # The oldest open loop outranks the oldest update: every update older than a week
         # is itself in the loop list, and the loop list also knows WHY it is stuck.

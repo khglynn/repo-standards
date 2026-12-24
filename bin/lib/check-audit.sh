@@ -81,8 +81,9 @@ has "6 updates waiting, the oldest 26 days old"
 has "about 1000 of the free 3,000 private-repo minutes"
 has "- eachie —"                                   # has open PRs
 has "- ynai —"                                     # has open PRs
-has "- list-maker —"                               # drifting, no PRs
-has "To act:"
+# drifting, no PRs: the action names it and says what is missing, so it needs no line above
+has "To act: finish setting up list-maker — Actions may not approve pull requests here"
+hasnt "line above"
 hasnt "- patchwork"                                # a fork with nothing waiting: silent
 
 # Angle brackets become link markup in Slack. This is a rule about the channel, not taste.
@@ -292,39 +293,37 @@ if grep -qF -- "inside the free pool" <<< "$(render --mode digest <<< "$IN")"; t
   pass "a quiet month still reads as inside the pool"
 else nope "a quiet month lost its projection"; fail=1; fi
 
-echo "--- 8. the one predicate that decides whether a build is billed at all"
-# `_is_free_dependabot_run` moved the account's headline figure (2,550 → 2,515) and had no
-# test: `grep -rn free_dependabot bin .github routines` found only the function. If
-# GitHub's `event`/`path` shape drifts it silently zeroes real billed minutes, or starts
-# charging Kevin for runs GitHub does not — and the only tell would be a number in Slack
-# that nobody can check. Loaded the way actions-scan.py loads workflow-hygiene, because
-# the filename has a hyphen in it and cannot be imported.
-#
-# The three run shapes below: Dependabot opening an update pull request (synthesised by
-# GitHub, no workflow file, not billed on standard runners); a repo running its OWN tests
-# on a Dependabot pull request (an ordinary workflow, and billed — excluding it would
-# swing the error the other way); and another synthesised run with nothing to do with
-# Dependabot. Then the runner multipliers, including self-hosted, whose minutes are free.
-got=$(python3 - <<'PYEOF'
-import importlib.util, json, os
-spec = importlib.util.spec_from_file_location(
-    "scan", os.path.join("bin", "lib", "actions-scan.py"))
-scan = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(scan)
-runs = [
-    {"event": "dynamic", "path": "dynamic/dependabot/dependabot-updates"},
-    {"event": "pull_request", "path": ".github/workflows/ci.yml"},
-    {"event": "dynamic", "path": "dynamic/pages/pages-build-deployment"},
-]
-labels = [["ubuntu-latest"], ["windows-latest"], ["macos-14"],
-          ["self-hosted", "linux"], []]
-print(json.dumps({"free": [scan._is_free_dependabot_run(r) for r in runs],
-                  "runners": [list(scan._runner_of(l)) for l in labels]},
-                 separators=(",", ":"), sort_keys=True))
-PYEOF
-)
-say "free/billed verdicts, and the runner multipliers" "$got" \
-    '{"free":[true,false,false],"runners":[["UBUNTU",1],["WINDOWS",2],["MACOS",10],["SELF",0],["UBUNTU",1]]}'
+echo "--- 8. what GitHub bills: only its own machines, never Kevin's computers"
+# The cases, and why each is there, are in check-billing.py. It prints one line per case.
+while IFS= read -r line; do
+  case "$line" in
+    "ok: "*) pass "${line#ok: }" ;;
+    *) nope "${line#FAIL: }" ;;
+  esac
+done < <(python3 bin/lib/check-billing.py 2>&1 || echo "FAIL: check-billing.py stopped early")
+
+echo "--- 8b. a month on his own computers, and a machine nobody recognises, in the message"
+MINE=$(jq -c '.runs=60 | .free_runs=0 | .skipped_runs=20 | .timed=40 | .minutes=0
+              | .runners=["SELF"]' <<< "$FREEONLY")
+MD=$(render --mode digest <<< "$MINE")
+if grep -qF -- "about 0 of the free 3,000" <<< "$MD" && ! grep -qF -- "billed" <<< "$MD"; then
+  pass "forty builds on his own computers cost nothing, and that zero is a measured one"
+else nope "a month on his own computers is not a plain zero"; echo "$MD"; fi
+say "a repo with nothing but skipped and free builds is not 'partial'" \
+    "$(printf '%s\n%s\n' "$(jq -c '.runs=5 | .skipped_runs=4' <<< "$FREEONLY")" "$READ" \
+        | render --mode json | jq -c '.minutes.partial')" "[]"
+# A public repo half read, or busier than the cap, can't change a figure that counts only
+# private ones.
+say "an unread public repo puts no doubt on the figure" \
+    "$(printf '%s\n%s\n' "$READ" "$(jq -c '.name="site" | .visibility="PUBLIC" | .errors=["x"] | .capped=true' <<< "$READ")" \
+        | render --mode json | jq -c '[.minutes.short, .minutes.capped]')" "[[],[]]"
+ODD=$(jq -c '.unknown={"ubuntu-latest-8-core": 12}' <<< "$MINE")
+ODDS="12 build minutes ran on machines this check doesn't recognise (ubuntu-latest-8-core in wkt), so they are not in the figure."
+if grep -qF -- "$ODDS" <<< "$(render --mode digest <<< "$ODD")"; then pass "the digest names a machine it can't place"
+else nope "the digest doesn't name an unrecognised machine"; render --mode digest <<< "$ODD"; fi
+if grep -qF -- "12 minutes on a machine this check does not recognise" <<< "$(render --mode table <<< "$ODD")"; then
+  pass "and so does the table"
+else nope "the table doesn't name an unrecognised machine"; fi
 
 echo "--- 9. the status word itself, run against a table of cases"
 # Until 2026-09-14 this rule lived inline in bin/audit's repo loop and the only way to
@@ -335,7 +334,7 @@ echo "--- 9. the status word itself, run against a table of cases"
 # proved equivalent, and the ORDER of the chain is the logic.
 # shellcheck source=bin/lib/verdict.sh
 . bin/lib/verdict.sh
-#    v <label> <expected>  unreadable is_fork stub approve dependabot manifest auto_merge checks
+#    v <label> <expected>  unreadable is_fork stub approve dependabot manifest auto_merge checks [own_gate]
 v() { local label="$1" want="$2"; shift 2; say "$label" "$(verdict "$@")" "$want"; }
 
 v "an unreadable tree beats every other answer" \
@@ -434,6 +433,35 @@ v "an unreadable stub beats the approve-switch rule" \
 v "the standards repo is not demoted by a missing gate" \
   "enrolled (this repo IS the standard)" \
   no false source true yes yes false "—"
+
+# --- a repo that merges only through its own gate (2026-12-24): gabby, whose real answers
+# are the first case. The audit used to ask Kevin to let Actions approve there, which would
+# have let an update merge without the gate's review.
+OWN_GATE="own gate: updates wait for this repo's own merge review, on purpose"
+v "Actions kept from approving is not drift behind an own gate" "$OWN_GATE" \
+  no false yes false yes yes true gabby-tests yes
+v "…but the tests the gate waits for are still asked for" \
+  "drift: no required check, so its own merge gate has no tests to wait for" \
+  no false yes false yes yes true "—" yes
+gated=""
+for r in khglynn/gabby khglynn/gabby-two other/gabby khglynn/eachie; do
+  if own_gate "$r"; then gated="$gated $r"; fi
+done
+say "gabby is the one repo on the list" "$gated" " khglynn/gabby"
+# Behind an own gate only four of the inputs matter. If any other did, some four would have
+# two different answers and the second count would be higher.
+# shellcheck disable=SC2016  # awk's fields, not the shell's
+KEY='{k = $1 " " $2 " " ($3 == "unreadable") " " $8}'
+bin/lib/verdict-matrix.sh yes | grep -v '^#' > "$TMPWORK/gated"
+say "…and nothing else in the row changes its answer" \
+    "$(awk "$KEY"' {sub(/.* -> /, ""); print k, $0}' "$TMPWORK/gated" | sort -u | wc -l | tr -d ' ')" \
+    "$(awk "$KEY"' {print k}' "$TMPWORK/gated" | sort -u | wc -l | tr -d ' ')"
+OG=$(jq -c --arg s "$OWN_GATE" '.name="gabby" | .status=$s' <<< "$FREEONLY")
+say "it counts as neither enrolled nor drifting" \
+    "$(render --mode json <<< "$OG" | jq -c '.summary | [.enrolled, .drifting, .own_gate]')" "[0,0,1]"
+if grep -qF -- "gabby" <<< "$(render --mode digest <<< "$OG")"; then
+  nope "the digest asks something of a repo behind its own gate"
+else pass "and the digest asks nothing of it"; fi
 
 # --- and the FULL mapping, pinned as a checked-in fixture.
 # The first version of this asserted only the SET of words the rule can produce (`sort -u`),
@@ -581,9 +609,19 @@ SD=$(render --mode digest <<< "$THREE")
 if grep -qF -- "2 of 3 repos keep themselves up to date (1 for security fixes only)" <<< "$SD"; then
   pass "the digest headline says it plainly"
 else nope "the digest headline overstates or loses the count"; echo "$SD"; fail=1; fi
-if grep -qF -- "- wkt — no required check" <<< "$SD"; then
-  pass "the half-set-up one still gets its own line"
-else nope "the drifting repo lost its digest line"; echo "$SD"; fail=1; fi
+if grep -qF -- "To act: finish setting up wkt — no required check" <<< "$SD"; then
+  pass "the half-set-up one is named with what it is missing"
+else nope "the drifting repo lost its diagnosis"; echo "$SD"; fail=1; fi
+# A second half-set-up repo has no "To act:" to speak for it, so it keeps its line; and the
+# one that is named still says what is waiting there.
+SD2=$(jq -c 'if .name=="wkt" then .pr_count=3 | .pr_oldest_days=9
+             elif .name=="eachie" then .status="drift: auto-merge is off"
+             else . end' <<< "$THREE" | render --mode digest)
+for want in "- wkt — 3 waiting, oldest 9 days." "- eachie — auto-merge is off." \
+            "To act: finish setting up wkt — no required check"; do
+  if grep -qF -- "$want" <<< "$SD2"; then pass "with two half set up, the digest says \"$want\""
+  else nope "with two half set up, the digest is missing \"$want\""; echo "$SD2"; fi
+done
 # A repo that IS fully enrolled must not be quietly described as security-only, so the
 # parenthetical has to be absent when nothing earns it.
 NOSEC=$(printf '%s\n%s\n' "$FULL" "$HALF")

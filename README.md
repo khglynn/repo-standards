@@ -280,6 +280,9 @@ and one **status** word at the end:
   you forked from. Enrolling one means a merge conflict on every sync, so forks are never
   counted as drift. `enroll` refuses them outright (`ALLOW_FORK=1` overrides, if you ever
   genuinely own a fork's config)
+- `own gate` — the repo merges only through a review of its own (the list is `own_gate()` in
+  `bin/lib/verdict.sh`), so its updates wait for that and Actions is kept from approving on
+  purpose. Not drift, unless it has no required check for that review to wait for
 - `drift: <reason>` — half-enrolled, and the reason says which half
 - `unknown: <what>` — a call failed, so that repo's answer is missing rather than clean.
   A read that did not happen is never reported as a setting that is switched off
@@ -387,7 +390,8 @@ Vercel-style statuses need **Commit statuses: read**); until then the digest car
 note saying the security-fix check did not run, and its security line says the alerts are
 unreadable and names that permission.
 
-It closes with one line beginning "To act:" — the single most useful thing to do that week.
+It closes with one line beginning "To act:" — the single most useful thing to do that week,
+with everything needed to act on it, because the lines above it can be cut to fit.
 When an open loop is the answer, the most urgent one wins, not the oldest: security fixes
 that never run on critical alerts, then an update queued behind failing tests.
 
@@ -416,7 +420,7 @@ anything, and on a quiet week it is three lines rather than a report about nothi
 | `approve` | The repo setting "Allow GitHub Actions to create and approve pull requests". **With it off, the shared workflow's approval is refused** and every update pull request queues behind a review that can never arrive. It cost three list-maker pull requests on 2026-09-14; an enrolled repo without it is now drift, not a warning |
 | `required checks` | The check that has to be green before anything merges. No check means nothing auto-merges at all, on purpose |
 | `open bot PRs` | Dependabot pull requests sitting open right now, and the age of the oldest |
-| `mins (est)` | GitHub Actions minutes this billing month, **an estimate** — rebuilt from each job's start and finish, rounded up to the minute the way GitHub bills. Public repos are free and marked so. Dependabot's own update runs are left out, because GitHub does not bill those on standard runners; counting them had `ynai` reading 15 minutes for a month that cost nothing. `⚠ capped` means the repo had more builds than were measured, so its number is low. Self-hosted runners count as free, because GitHub bills none of their minutes |
+| `mins (est)` | GitHub Actions minutes this billing month, **an estimate** — rebuilt from the start and finish of each job that ran on one of GitHub's own machines, rounded up to the minute the way GitHub bills, a minute on a dearer machine counting for more. Builds on your own computers cost nothing and aren't counted, whatever their labels say; nor are Dependabot's own update runs and Pages builds. A machine the audit can't place is named in the report and left out of the number. Public repos are free and marked so. `⚠ capped` means the repo had more builds than were measured, so its number may be low |
 
 And under the table, two **warnings** — which are not drift, and nothing about them is
 broken:
@@ -652,6 +656,16 @@ is printed instead of discarded, and the first step logs the runner's `gh --vers
 self-hosted runner's `gh` was never confirmed old (nothing logged it); the next run's log
 says.
 
+**2026-12-24 — only GitHub's own machines cost anything, and the job record says which they
+are.** The weekly message said about 9,792 of the free 3,000 build minutes were gone and the
+rest of the month was billed. Nearly all of those builds had run on Kevin's own computers,
+which GitHub doesn't bill (*GitHub Actions billing*, read that day): the audit knew them only
+by the label `self-hosted`, and theirs are `kevin-pc`, `gabby-pc` and `gabby-box`. It reads
+each job's runner group now, "GitHub Actions" or "Default", so a new computer needs no change
+here. The allowance itself is money, $18 a month; 3,000 is what that buys in standard Linux
+minutes. The same message told Kevin to finish setting up a repo that keeps Actions from
+approving on purpose, which is what the `own gate` status is for.
+
 ---
 
 ## What is in here
@@ -666,7 +680,7 @@ says.
 | `bin/enroll` | Enroll one repo. Idempotent. Opens a PR, never pushes to `main` |
 | `bin/audit` | Read-only status of every repo |
 | `bin/classify-pr` | Read-only. "What would the workflow do with this PR?" — answers it without waiting for a run |
-| `bin/lib/` | The ecosystem detector, the PR-job lister `enroll` validates `--ci-check` against, the fetch-metadata trailer parser, the Actions scanner and workflow-hygiene parser behind the audit's newer columns, the open-loops scanner (`loops-scan.py`), and the six self-checks CI runs (`check-osv.sh`, added 2026-11-12, pins the OSV step's two rules and its scanner pin) |
+| `bin/lib/` | The ecosystem detector, the PR-job lister `enroll` validates `--ci-check` against, the fetch-metadata trailer parser, the Actions scanner and workflow-hygiene parser behind the audit's newer columns, the open-loops scanner (`loops-scan.py`), and the self-checks CI runs (`check-billing.py`, added 2026-12-24, holds what counts as a billed build and runs inside `check-audit.sh`; `check-osv.sh`, added 2026-11-12, pins the OSV step's two rules and its scanner pin) |
 | `bin/lib/fixtures/` | Worked examples the self-checks assert against — each file says at the top what it is supposed to prove |
 | `routines/` | The prompts for the scheduled Claude routines: a per-pull-request verdict and the weekly digest, both posting to `#gaberts` |
 | `BUILD-LOG.md` | What was built and what was found, as it happened |
