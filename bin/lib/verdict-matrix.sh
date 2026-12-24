@@ -3,6 +3,7 @@
 # its eight inputs, 1,440 of them.
 #
 #   bin/lib/verdict-matrix.sh > bin/lib/fixtures/audit/verdict-matrix.txt   # regenerate
+#   bin/lib/verdict-matrix.sh yes   # the same sweep for a repo behind its own merge gate
 #
 # WHY A WHOLE MATRIX AND NOT A SET OF ANSWERS (2026-09-14, Codex review). The first version
 # of this test swept the same 1,440 combinations and asserted the SET of status words the
@@ -35,5 +36,5 @@ for unreadable in yes no; do
                   "$unreadable" "$is_fork" "$stub" "$approve" "$dependabot" \
                   "$manifest" "$auto_merge" "$checks" \
                   "$(verdict "$unreadable" "$is_fork" "$stub" "$approve" \
-                             "$dependabot" "$manifest" "$auto_merge" "$checks")"
+                             "$dependabot" "$manifest" "$auto_merge" "$checks" "${1:-no}")"
               done; done; done; done; done; done; done; done

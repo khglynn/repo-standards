@@ -132,7 +132,7 @@ _JOB_KEY_RE = re.compile(r"^(\s{2,4})([A-Za-z_][A-Za-z0-9_-]*):\s*(?:#.*)?$")
 
 
 def _jobs_missing_timeout_regex(text):
-    """The same question as _jobs_missing_timeout, answered without a YAML parser.
+    r"""The same question as _jobs_missing_timeout, answered without a YAML parser.
 
     THE INDENT IS THE WHOLE TRICK, and the first version of this function got it wrong in
     a way that made the check useless on ordinary workflows. It asked `^\s+uses:` and

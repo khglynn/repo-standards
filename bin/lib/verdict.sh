@@ -2,9 +2,9 @@
 # The one function that decides what `bin/audit` says about a repo.
 #
 #   verdict <unreadable> <is_fork> <has_stub> <approve> <has_dependabot> <has_manifest> \
-#           <auto_merge> <checks>
+#           <auto_merge> <checks> [<own_gate>]
 #
-# It is a pure function of eight strings and prints one status line. Nothing here calls
+# It is a pure function of nine strings and prints one status line. Nothing here calls
 # the network, so `bin/lib/check-audit.sh` can run the REAL rule against a table of cases
 # rather than a retyped copy of it.
 #
@@ -21,9 +21,24 @@
 
 # shellcheck shell=bash
 
+# own_gate <owner/repo> — true for a repo that merges only through a review gate of its own.
+#
+# Everywhere else the standard is that Actions approves a safe update and GitHub merges it
+# once the tests pass, so a repo where Actions may not approve is half set up. In gabby every
+# merge goes through bin/gabby-pr-merge (an independent review, then the tests), and turning
+# that switch on would let an update merge around it, on its tests alone. The audit used to
+# ask Kevin to do exactly that (2026-12-24).
+own_gate() { case "$1" in khglynn/gabby) return 0 ;; *) return 1 ;; esac; }
+
+# upstream_copy <owner/repo> — true for a copy of somebody else's project that GitHub doesn't
+# mark as a fork. Its dependabot.yml comes from upstream like a fork's does, so bin/audit
+# treats it as one.
+upstream_copy() { case "$1" in khglynn/google_workspace_mcp) return 0 ;; *) return 1 ;; esac; }
+
 verdict() {
   local unreadable="$1" is_fork="$2" has_stub="$3" approve="$4" \
-        has_dependabot="$5" has_manifest="$6" auto_merge="$7" checks="$8"
+        has_dependabot="$5" has_manifest="$6" auto_merge="$7" checks="$8" \
+        own_gate="${9:-no}"
   local status
 
   # A fork's dependabot.yml belongs to whoever we forked FROM. Enrolling one means fighting
@@ -34,6 +49,14 @@ verdict() {
     status="fork — upstream's config, leave it alone"
   elif [ "$has_stub" = "unreadable" ]; then
     status="unknown: could not read this repo's merge-rules workflow"
+  elif [ "$own_gate" = "yes" ]; then
+    # The gate stands in for the approval and the auto-merge, so neither is asked for. It
+    # does not stand in for the tests, which it waits for like anything else.
+    if [ "$checks" = "—" ]; then
+      status="drift: no required check, so its own merge gate has no tests to wait for"
+    else
+      status="own gate: updates wait for this repo's own merge review, on purpose"
+    fi
   elif { [ "$has_stub" = "yes" ] || [ "$has_stub" = "source" ]; } && [ "$approve" = "false" ]; then
     # The switch whose absence stranded three list-maker PRs on 2026-09-14: the shared
     # workflow's `gh pr review --approve` is refused outright, so in any repo with a

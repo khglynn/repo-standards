@@ -7,8 +7,8 @@ Reads a TSV of `name<TAB>default_branch<TAB>visibility` on stdin and prints one 
 object keyed by repo name:
 
     {"eachie": {"approve": true,
-                "runs": 416, "free_runs": 32, "timed": 300, "capped": true,
-                "minutes": 812, "runners": ["UBUNTU"],
+                "runs": 416, "free_runs": 32, "skipped_runs": 40, "timed": 300,
+                "capped": true, "minutes": 812, "runners": ["UBUNTU"], "unknown": {},
                 "missing_timeout": ["ci.yml:unit"],
                 "double_trigger": [],
                 "unparsed": [], "parser": "pyyaml",
@@ -32,15 +32,20 @@ read-only monitor can see one number is a worse secret than the problem it solve
 labelled an estimate everywhere it is printed.
 
 HOW THE MINUTES ARE COUNTED, AND THE MEASUREMENT THAT CHANGED THE METHOD
-`minutes` is GitHub's own billing rule rebuilt from `/actions/runs/{id}/jobs`: **each job,
-rounded up to the whole minute**, skipped jobs excluded, times the runner multiplier
-(Linux 1x, Windows 2x, macOS 10x, read from each job's `labels`).
+`minutes` is GitHub's own billing rule rebuilt from `/actions/runs/{id}/jobs`: **each job
+that ran on one of GitHub's own machines, rounded up to the whole minute**, weighted by what
+that kind of machine costs next to standard Linux (RATES).
 
-**Dependabot's own update runs are excluded, because GitHub does not bill them** on
-standard runners (GitHub Docs, *Dependabot on GitHub Actions runners*, read 2026-09-14).
-See `_is_free_dependabot_run` — they are the runs that OPEN the update pull requests, not
-a repo's CI running on one, and the whole of ynai's 15-minute figure was nine of them.
-`free_runs` counts what was excluded so the number of runs stays honest.
+**A job on Kevin's own computers costs nothing, and the job record says which it was** in
+`runner_group_name`: "GitHub Actions" for GitHub's machines, "Default" for his, nothing at
+all for a job that never got a machine. The labels don't decide it (`_machine_of`). Until
+2026-12-24 they did, by looking for the word "self-hosted", which none of his jobs carries
+(theirs are `kevin-pc`, `gabby-pc`, `gabby-box`), so every build on his own computers was
+priced as GitHub's, and that week's digest told him 9,792 minutes of the free 3,000 were gone.
+
+**Runs GitHub never bills are left out before they are timed**: Dependabot's own update runs
+and Pages builds (`_is_free_run`, counted in `free_runs`), and runs whose every job was
+skipped (`skipped_runs`, most of the busiest repos' lists, which used to use up the cap).
 
 Two dead ends are worth writing down so nobody spends the hour again.
 
@@ -48,7 +53,9 @@ Two dead ends are worth writing down so nobody spends the hour again.
 `billable.UBUNTU.total_ms: 0`, every `job_runs[].duration_ms: 0` — on private repos as
 well as public, on completed successful runs (checked by hand across eachie, kevinhg-com
 and repo-standards, 2026-09-14). Reading the obvious field would have reported "0 minutes
-used" for the whole account, confidently, forever.
+used" for the whole account, confidently, forever. Its KEYS are good, though: a run that
+used none of GitHub's machines has an empty block (2026-12-24), which is how the cheap
+measurement, `wall_minutes`, leaves Kevin's own computers out.
 
 **Wall-clock per run (`run_duration_ms`, which the brief asked for) reads LOW, and the
 first measurement of how low was wrong.** Sampling eachie's 100 most recent runs put
@@ -65,10 +72,10 @@ Sanity check against a real invoice, such as it can be: GitHub's own billing pag
 for 09-01..09-10 and 2,962 for 09-01..09-11, so the known figure falls inside the bracket
 where a mid-day-11 snapshot should fall. That is corroboration, not proof.
 
-It is still an estimate and is labelled one everywhere it is printed. Larger runners
-(`ubuntu-latest-8-core` and friends) bill at their own per-minute rates rather than a
-multiplier and this applies none; retries and billing-period boundaries move things; a run
-still in flight reports nothing yet. And the billing endpoints, which would settle it, need
+It is still an estimate and is labelled one everywhere it is printed. Retries and
+billing-period boundaries move things; a run still in flight reports nothing yet. (Larger
+runners have rates of their own, but only Team and Enterprise plans can have them; one
+would be named as unrecognised.) And the billing endpoints, which would settle it, need
 token scopes this token does not have and should not be given for a read-only monitor
 (repo-standards#1 reaches the same conclusion).
 
@@ -82,6 +89,7 @@ import importlib.util
 import json
 import math
 import os
+import re
 import subprocess
 import sys
 import time
@@ -89,8 +97,19 @@ import urllib.error
 import urllib.request
 
 API = "https://api.github.com"
-# GitHub's published multipliers for standard runners, applied per job in _runner_of().
-MULTIPLIER = {"UBUNTU": 1, "WINDOWS": 2, "MACOS": 10}
+# What a minute on each of GitHub's standard machines costs, in dollars, by the job's label
+# (docs.github.com/billing/reference/actions-runner-pricing, read 2026-12-24). The plan's
+# allowance is money, $18 a month, which is 3,000 minutes of standard Linux; so a minute
+# elsewhere counts as its price over Linux's. A label that isn't here is reported by name
+# (_machine_of), never priced by guess.
+LINUX_RATE = 0.006
+RATES = [
+    (re.compile(r"ubuntu-slim$"), "UBUNTU", 0.002),
+    (re.compile(r"ubuntu-(latest|\d+\.\d+)$"), "UBUNTU", LINUX_RATE),
+    (re.compile(r"ubuntu-\d+\.\d+-arm$"), "UBUNTU", 0.005),
+    (re.compile(r"windows-(latest|\d+)(-vs\d+)?(-arm)?$"), "WINDOWS", 0.010),
+    (re.compile(r"macos-(latest|\d+)(-intel)?$"), "MACOS", 0.062),
+]
 
 _here = os.path.dirname(os.path.abspath(__file__))
 _spec = importlib.util.spec_from_file_location(
@@ -201,8 +220,8 @@ def month_start(today):
 
 def scan_repo_phase1(client, name, default_branch, owner, since, cap):
     """Everything for one repo except the per-run timing calls."""
-    out = {"approve": None, "runs": 0, "free_runs": 0, "capped": False, "run_ids": [],
-           "missing_timeout": [], "double_trigger": [], "unparsed": [],
+    out = {"approve": None, "runs": 0, "free_runs": 0, "skipped_runs": 0,
+           "capped": False, "run_ids": [], "missing_timeout": [], "double_trigger": [], "unparsed": [],
            "parser": "pyyaml" if hygiene.HAVE_YAML else "regex", "errors": []}
     repo = "%s/%s" % (owner, name)
 
@@ -220,12 +239,15 @@ def scan_repo_phase1(client, name, default_branch, owner, since, cap):
     page = 1
     total = None
     seen = 0          # runs actually looked at, which is not `total` once the cap bites
+    left_out = False  # a run that may have cost something was seen and not measured
+    unread = False    # a page of the list failed, which is an error and not the cap
     while len(out["run_ids"]) < cap:
         path = ("repos/%s/actions/runs?created=%%3E%%3D%s&per_page=100&page=%d"
                 % (repo, since, page))
         data, err = client.get(path)
         if data is None:
             out["errors"].append("run list unreadable (%s)" % _why(err))
+            unread = True
             break
         if total is None:
             total = data.get("total_count")
@@ -238,15 +260,19 @@ def scan_repo_phase1(client, name, default_branch, owner, since, cap):
             # number of runs stays honest.
             out["runs"] += 1
             seen += 1
-            if _is_free_dependabot_run(run):
+            if _is_free_run(run):
                 out["free_runs"] += 1
-                continue
-            if run.get("status") == "completed" and len(out["run_ids"]) < cap:
-                out["run_ids"].append(run["id"])
+            elif run.get("conclusion") == "skipped":
+                out["skipped_runs"] += 1  # every job in it was skipped, so nothing ran
+            elif run.get("status") == "completed":
+                if len(out["run_ids"]) < cap:
+                    out["run_ids"].append(run["id"])
+                else:
+                    left_out = True
         if len(runs) < 100:
             break
         page += 1
-        if page > 20:  # 2,000 runs in a month from one repo: stop and say so
+        if page > 10:  # GitHub lists a search's newest 1,000 runs and no more
             break
     # `runs` is every run this month; `run_ids` is only the COMPLETED ones, which are the
     # only ones with a final cost. So `runs > len(run_ids)` is the normal state whenever
@@ -255,12 +281,11 @@ def scan_repo_phase1(client, name, default_branch, owner, since, cap):
     if total is not None:
         out["runs"] = total
     # `capped` means one thing and has to keep meaning it: there were completed runs this
-    # month that we did not measure, so the repo's minutes read low. It used to be
-    # `len(run_ids) >= cap`, which also fires on a repo with EXACTLY `cap` completed runs
-    # and nothing left over — a full, correct reading labelled "⚠ capped" in the table and
-    # called out in the digest as a figure to distrust. What actually matters is whether
-    # any run went unlooked-at.
-    out["capped"] = len(out["run_ids"]) >= cap and (total is None or total > seen)
+    # month that we did not measure, so the repo's minutes may read low. Not
+    # `len(run_ids) >= cap`: that also fires on a repo with EXACTLY `cap` completed runs and
+    # nothing left over, a full, correct reading; and it stays quiet about a busy repo whose
+    # list GitHub cut off at 1,000 runs, most of them skipped, before the cap was reached.
+    out["capped"] = left_out or (not unread and total is not None and total > seen)
 
     # --- (c)+(d) the workflow files
     data, err = client.get("repos/%s/contents/.github/workflows" % repo)
@@ -288,29 +313,26 @@ def scan_repo_phase1(client, name, default_branch, owner, since, cap):
     return out
 
 
-def _is_free_dependabot_run(run):
-    """Dependabot's OWN update runs, which GitHub does not bill on standard runners.
+# The runs GitHub makes up itself and does not bill on its standard machines, by `path`.
+FREE_PATHS = ("dynamic/dependabot/", "dynamic/pages/")
 
-    "Running Dependabot on standard GitHub-hosted and self-hosted runners does not count
-    towards your included GitHub Actions minutes" — GitHub Docs, *Dependabot on GitHub
-    Actions runners*, read 2026-09-14. Counting them made this audit's headline overstate
-    the month: ynai's entire 15-minute figure was nine of these and nothing else, and the
-    first full run told Kevin his free minutes would run out on 16 September.
 
-    These are the runs GitHub synthesises to OPEN the update pull requests. They are not
-    the repo's own CI running ON a Dependabot pull request — that is an ordinary
-    `pull_request` run of a file in `.github/workflows/`, it is billed, and excluding it
-    would swing the error the other way. The two are told apart by `path`: a Dependabot
-    update run has no workflow file and reports `dynamic/dependabot/dependabot-updates`
-    (verified against khglynn/ynai run 34538498192, 2026-09-14).
+def _is_free_run(run):
+    """GitHub's own free runs: Dependabot's update runs and Pages builds.
 
-    THE EXCEPTION THIS DOES NOT HANDLE: on *larger* runners GitHub bills Dependabot at the
-    normal rate. Telling that apart needs the jobs call this exclusion exists to skip, and
-    every repo here runs `ubuntu-latest`. If that changes, the table's "non-Linux runners
-    seen" note is the tell, and this is the first thing to revisit.
+    "The use of standard GitHub-hosted runners is free: in public repositories, for GitHub
+    Pages, for Dependabot" — GitHub Docs, *GitHub Actions billing*, read 2026-12-24. Counting
+    Dependabot's made this audit's headline overstate the month: ynai's entire 15-minute
+    figure was nine of them and nothing else (2026-09-14).
+
+    Dependabot's are the runs that OPEN the update pull requests. They are not the repo's
+    own CI running ON one: that is an ordinary `pull_request` run of a file in
+    `.github/workflows/`, it is billed, and excluding it would swing the error the other
+    way. The two are told apart by `path`: a run GitHub makes up has no workflow file and
+    reports `dynamic/dependabot/dependabot-updates` (khglynn/ynai run 34538498192).
     """
     return (run.get("event") == "dynamic"
-            and str(run.get("path") or "").startswith("dynamic/dependabot/"))
+            and str(run.get("path") or "").startswith(FREE_PATHS))
 
 
 def _why(err):
@@ -320,48 +342,67 @@ def _why(err):
     return "HTTP %s" % code if code else type(err).__name__
 
 
-def _runner_of(labels):
-    """Runner family and multiplier from a job's labels. Unknown labels bill as 1x.
+def _machine_of(job):
+    """(family, weight) for the machine one job ran on.
 
-    `self-hosted` is billed at nothing — it is your own machine — so counting it at the
-    Linux rate inflates the one number this tool exists to warn about, on exactly the
-    repos that moved work off GitHub's runners to stop paying for it. Nobody here runs
-    self-hosted today; the renderer names it if that changes.
+    Decided by the runner GROUP GitHub writes on every job, not by the labels, so a new
+    computer of Kevin's needs no change here whatever it is called:
+
+        no group, no runner   the job never got a machine (skipped, or cancelled in the
+                              queue): NONE, 0
+        "Default"             his own computers: SELF, 0. GitHub bills nothing for them
+        "GitHub Actions"      GitHub's machines: the label's family, and its price in
+                              standard Linux minutes (RATES)
+
+    Anything else, a group of another name or one of GitHub's machines under a label with no
+    known price, is (its name, None): the report says it by name and leaves its minutes out
+    of the figure, because pricing it or calling it free would both be a guess.
     """
-    text = " ".join(str(x).lower() for x in (labels or []))
-    if "self-hosted" in text:
+    group, labels = job.get("runner_group_name"), [str(x) for x in job.get("labels") or []]
+    if not group and not job.get("runner_name"):
+        return "NONE", 0
+    if group == "Default":
         return "SELF", 0
-    if "macos" in text or "mac-" in text:
-        return "MACOS", 10
-    if "windows" in text or "win-" in text:
-        return "WINDOWS", 2
-    return "UBUNTU", 1
+    if group == "GitHub Actions":
+        for label in labels:
+            for pattern, family, rate in RATES:
+                if pattern.match(label.lower()):
+                    return family, rate / LINUX_RATE
+        return "+".join(labels) or "no label", None
+    return "%s, group %s" % ("+".join(labels) or "no label", group or "unnamed"), None
 
 
 def wall_minutes(client, repo, run_id):
     """The cheap fallback: wall-clock per run, one tiny response. Reads LOW — see the
-    module docstring — which is why it is never the first choice."""
+    module docstring — which is why it is never the first choice. Same answer shape as
+    run_minutes; it sees no labels, so it never has an unrecognised machine to name."""
     data, err = client.get("repos/%s/actions/runs/%d/timing" % (repo, run_id))
     if not isinstance(data, dict):
-        return 0, [], _why(err)
-    return (data.get("run_duration_ms") or 0) / 60000.0, sorted((data.get("billable") or {}).keys()), None
+        return 0, [], {}, _why(err)
+    if data.get("billable") == {}:  # none of GitHub's machines: his own, or none at all
+        return 0, ["SELF"] if data.get("run_duration_ms") else [], {}, None
+    return ((data.get("run_duration_ms") or 0) / 60000.0,
+            sorted((data.get("billable") or {}).keys()), {}, None)
 
 
 def run_minutes(client, repo, run_id):
-    """(billed-estimate minutes, runner families seen, error) for one run."""
+    """(minutes GitHub bills, machine families seen, {unrecognised machine: its minutes},
+    error) for one run."""
     minutes = 0
     families = []
+    unknown = {}
     page = 1
     while True:
         data, err = client.get("repos/%s/actions/runs/%d/jobs?per_page=100&page=%d"
                                % (repo, run_id, page))
         if not isinstance(data, dict):
-            return 0, [], _why(err)
+            return 0, [], {}, _why(err)
         jobs = data.get("jobs") or []
         for job in jobs:
-            # A skipped job costs nothing. Everything that actually ran costs at least
-            # one whole minute, which is why short jobs are expensive in aggregate.
-            if job.get("conclusion") == "skipped":
+            # Everything that ran on a machine of GitHub's costs at least one whole minute,
+            # which is why short jobs are expensive in aggregate.
+            family, weight = _machine_of(job)
+            if family == "NONE":
                 continue
             started, finished = job.get("started_at"), job.get("completed_at")
             if not started or not finished:
@@ -372,14 +413,17 @@ def run_minutes(client, repo, run_id):
                 continue
             if seconds <= 0:
                 continue
-            family, mult = _runner_of(job.get("labels"))
+            whole = int(math.ceil(seconds / 60.0))
+            if weight is None:
+                unknown[family] = unknown.get(family, 0) + whole
+                continue
             if family not in families:
                 families.append(family)
-            minutes += int(math.ceil(seconds / 60.0)) * mult
+            minutes += whole * weight
         if len(jobs) < 100 or page >= 5:
             break
         page += 1
-    return minutes, families, None
+    return minutes, families, unknown, None
 
 
 def _ts(value):
@@ -459,8 +503,7 @@ def main():
 
     # Phase 2: every run's cost, one flat pool across all repos.
     #
-    # ~1,300 runs a month means ~1,600 API calls for a whole-account audit, a third of the
-    # hourly 5,000. Fine weekly, and easy to blow through while iterating — so check the
+    # 2,582 runs were timed on 2026-12-24, over half of the hourly 5,000 calls. Fine weekly, and easy to blow through while iterating — so check the
     # budget BEFORE spending it rather than discovering it a thousand calls in.
     tasks = [(name, rid) for name, r in results.items() for rid in r["run_ids"]]
     method = args.method
@@ -477,6 +520,7 @@ def main():
     for r in results.values():
         r["minutes"] = 0
         r["runners"] = []
+        r["unknown"] = {}
         r["timed"] = 0
     with futures.ThreadPoolExecutor(max_workers=args.workers) as pool:
         jobs = {pool.submit(measure, client, "%s/%s" % (args.owner, name), rid): name
@@ -484,7 +528,7 @@ def main():
         for fut in futures.as_completed(jobs):
             name = jobs[fut]
             try:
-                billed, runners, err = fut.result()
+                billed, runners, unknown, err = fut.result()
             except Exception as exc:
                 results[name]["errors"].append("job timing failed: %s" % exc)
                 continue
@@ -496,6 +540,8 @@ def main():
             for runner in runners:
                 if runner not in results[name]["runners"]:
                     results[name]["runners"].append(runner)
+            for machine, mins in unknown.items():
+                results[name]["unknown"][machine] = results[name]["unknown"].get(machine, 0) + mins
             if args.progress:
                 sys.stderr.write(".")
                 sys.stderr.flush()

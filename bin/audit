@@ -32,9 +32,9 @@
 # from any machine. Written 2026-09-11; Actions columns and the digest added 2026-09-14
 # (spec: khglynn/repo-standards#1).
 #
-# ONE COST TO KNOW ABOUT: a full run costs roughly 1,600 API calls, a third of GitHub's
-# hourly 5,000, almost all of it measuring Actions minutes. Weekly is free; iterating on
-# it three times in an hour is not, and the fourth run will find the budget gone. Use
+# ONE COST TO KNOW ABOUT: a full run costs roughly 3,000 API calls (2026-12-24), over half of
+# GitHub's hourly 5,000, almost all of it measuring Actions minutes. Weekly is free; a second
+# one in the same hour is not, and will find the budget gone. Use
 # `--skip-actions` while you are working on anything else, or `--cap 50` to sample. When
 # the budget IS short the run falls back to a cheaper, lower-reading measurement and says
 # so in its output rather than silently producing a smaller number.
@@ -53,6 +53,8 @@
 #                    account-wide Dependabot security alerts and fixes; just not kept
 #                    current, and nothing merges by itself. A perfectly fine resting state
 #                    for a repo nobody deploys.
+#   own gate       — merges only through a review gate of its own (the list is own_gate() in
+#                    bin/lib/verdict.sh), so its updates wait for that on purpose.
 #   drift: …       — half-enrolled, and the reason says which half. This is the column
 #                    that makes drift impossible to not notice.
 #
@@ -130,14 +132,14 @@ APPROVE_JQ='if has("approve") and .approve != null then (.approve|tostring) else
 # calls whatever the flags said, while telling you "this audit needs about 1,600" — so the
 # two cheap escape hatches the README recommends for a short budget, `--skip-actions` and
 # a small `--cap`, were blocked by a refusal whose stated reason was about a run nobody
-# had asked for. What each mode really costs, measured 2026-09-14: the enrolment half is
-# about four calls a repo (~170 for this account), and the Actions half is one call per
-# completed run, so the cap is the ceiling that matters.
+# had asked for. What each mode really costs: the enrolment half is about four calls a repo
+# (about 200 for this account), and the Actions half is one call per run it times, so the cap
+# is the ceiling that matters (2,582 runs at the default cap, 2026-12-24).
 if [ "$SKIP_ACTIONS" = "yes" ]; then
   NEED=200
 else
-  NEED=$(( 200 + CAP * 5 ))     # 5 is a generous busy-repo count; 300 → the familiar 1,600
-  if [ "$NEED" -gt 1600 ]; then NEED=1600; fi
+  NEED=$(( 200 + CAP * 10 ))    # as if ten repos reached the cap
+  if [ "$NEED" -gt 3000 ]; then NEED=3000; fi
 fi
 # The open-loops scan, measured 2026-09-22 against this account: about 250 calls (one rules
 # read and up to three security reads per repo, plus the checks of the pull requests that
@@ -152,7 +154,7 @@ else
       echo "GitHub's hourly API budget is too low (${left:-0} calls left). This run needs" >&2
       echo "about $NEED. Come back after ${when:-the reset}, or spend less now:" >&2
       echo "  bin/audit --skip-actions --skip-loops   the enrolment half only, about 200 calls" >&2
-      echo "  bin/audit --cap 30 --skip-loops         a sampled minutes estimate, about 350" >&2
+      echo "  bin/audit --cap 30 --skip-loops         a sampled minutes estimate, about 500" >&2
       exit 2 ;;
   esac
 fi
@@ -172,10 +174,9 @@ TMP=$(mktemp -d); trap 'rm -rf "$TMP"' EXIT
 printf '%s\n' "$dependabot_prs" > "$TMP/prs.tsv"
 
 # --- the Actions pass: approve switch, minutes this billing month, workflow hygiene.
-# It runs ONCE for every repo, concurrently, before the loop below — one `/timing` call
-# per run and the account does ~1,300 runs a month, which inside a serial bash loop is
-# twenty minutes. See bin/lib/actions-scan.py for why the minutes are wall-clock and why
-# the billing endpoints are not called.
+# It runs ONCE for every repo, concurrently, before the loop below: one call per run, which
+# inside a serial bash loop is twenty minutes and more. See bin/lib/actions-scan.py for what
+# counts as a billed minute and why the billing endpoints are not called.
 echo '{"repos":{}}' > "$TMP/scan.json"
 if [ "$SKIP_ACTIONS" = "no" ]; then
   echo "Measuring Actions usage since $SINCE (this is the slow part)…" >&2
@@ -328,9 +329,12 @@ print((datetime.datetime.now(datetime.timezone.utc)-d).days)" "$oldest")
   fi
 
   # --- the verdict, from bin/lib/verdict.sh. Every branch and the reasoning behind it
-  # lives there; it is a pure function of these eight strings so it can actually be tested.
+  # lives there; it is a pure function of these nine strings so it can actually be tested.
+  gated=no
+  if own_gate "$R"; then gated=yes; fi
+  if upstream_copy "$R"; then is_fork=true; fi
   status=$(verdict "$unreadable" "$is_fork" "$has_stub" "$approve" \
-                   "$has_dependabot" "$has_manifest" "$auto_merge" "$checks")
+                   "$has_dependabot" "$has_manifest" "$auto_merge" "$checks" "$gated")
 
   pushed_day=${pushed_at%%T*}
   jq -nc --arg name "$name" --arg visibility "$visibility" --arg pushed "$pushed_day" \
@@ -345,9 +349,9 @@ print((datetime.datetime.now(datetime.timezone.utc)-d).days)" "$oldest")
       approve:(if ($scan|has("approve")) then $scan.approve else null end),
       approve_cell:$approve_cell,
       minutes:($scan.minutes // null), runs:($scan.runs // null),
-      free_runs:($scan.free_runs // null),
+      free_runs:($scan.free_runs // null), skipped_runs:($scan.skipped_runs // null),
       timed:($scan.timed // null), capped:($scan.capped // false),
-      runners:($scan.runners // []),
+      runners:($scan.runners // []), unknown:($scan.unknown // {}),
       missing_timeout:($scan.missing_timeout // []),
       double_trigger:($scan.double_trigger // []),
       unparsed:($scan.unparsed // []), parser:($scan.parser // null),
