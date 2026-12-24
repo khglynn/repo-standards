@@ -281,8 +281,8 @@ and one **status** word at the end:
   counted as drift. `enroll` refuses them outright (`ALLOW_FORK=1` overrides, if you ever
   genuinely own a fork's config)
 - `own gate` — the repo merges only through a review of its own (the list is `own_gate()` in
-  `bin/lib/verdict.sh`), so its updates wait for that and Actions is kept from approving on
-  purpose. Not drift, unless it has no required check for that review to wait for
+  `bin/lib/verdict.sh`), so its updates wait for that on purpose and need no approval from
+  Actions. Not drift, unless it has no required check for that review to wait for
 - `drift: <reason>` — half-enrolled, and the reason says which half
 - `unknown: <what>` — a call failed, so that repo's answer is missing rather than clean.
   A read that did not happen is never reported as a setting that is switched off
@@ -663,8 +663,9 @@ which GitHub doesn't bill (*GitHub Actions billing*, read that day): the audit k
 by the label `self-hosted`, and theirs are `kevin-pc`, `gabby-pc` and `gabby-box`. It reads
 each job's runner group now, "GitHub Actions" or "Default", so a new computer needs no change
 here. The allowance itself is money, $18 a month; 3,000 is what that buys in standard Linux
-minutes. The same message told Kevin to finish setting up a repo that keeps Actions from
-approving on purpose, which is what the `own gate` status is for.
+minutes. The same message told Kevin to finish setting up a repo that merges only through a review
+of its own, by turning on the switch that would let updates around it. The `own gate` status
+is for that.
 
 ---
 

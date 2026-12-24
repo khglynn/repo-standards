@@ -25,9 +25,9 @@
 #
 # Everywhere else the standard is that Actions approves a safe update and GitHub merges it
 # once the tests pass, so a repo where Actions may not approve is half set up. In gabby every
-# merge goes through bin/gabby-pr-merge (an independent review, then the tests), and Actions
-# is kept from approving on purpose: with that switch on, an update would merge on its tests
-# alone. The audit used to tell Kevin to turn it on (2026-12-24).
+# merge goes through bin/gabby-pr-merge (an independent review, then the tests), and turning
+# that switch on would let an update merge around it, on its tests alone. The audit used to
+# ask Kevin to do exactly that (2026-12-24).
 own_gate() { case "$1" in khglynn/gabby) return 0 ;; *) return 1 ;; esac; }
 
 verdict() {

@@ -432,7 +432,7 @@ def render_table(rows, owner, since, cap, out, method="jobs", note="", today=Non
           file=out)
     print("_`own gate` means the repo merges only through a review of its own, so its updates_",
           file=out)
-    print("_wait for that on purpose and Actions is not meant to approve them._", file=out)
+    print("_wait for that on purpose and need no approval from Actions._", file=out)
     print("_To move a repo from security-only to enrolled: `bin/enroll %s/<name> --ci-check "
           "<check>`._" % owner, file=out)
 

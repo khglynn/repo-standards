@@ -438,7 +438,7 @@ v "the standards repo is not demoted by a missing gate" \
 # are the first case. The audit used to ask Kevin to let Actions approve there, which would
 # have let an update merge without the gate's review.
 OWN_GATE="own gate: updates wait for this repo's own merge review, on purpose"
-v "Actions kept from approving is not drift behind an own gate" "$OWN_GATE" \
+v "Actions not allowed to approve is not drift behind an own gate" "$OWN_GATE" \
   no false yes false yes yes true gabby-tests yes
 v "…but the tests the gate waits for are still asked for" \
   "drift: no required check, so its own merge gate has no tests to wait for" \
