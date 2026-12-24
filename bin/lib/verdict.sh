@@ -30,6 +30,11 @@
 # ask Kevin to do exactly that (2026-12-24).
 own_gate() { case "$1" in khglynn/gabby) return 0 ;; *) return 1 ;; esac; }
 
+# upstream_copy <owner/repo> — true for a copy of somebody else's project that GitHub doesn't
+# mark as a fork. Its dependabot.yml comes from upstream like a fork's does, so bin/audit
+# treats it as one.
+upstream_copy() { case "$1" in khglynn/google_workspace_mcp) return 0 ;; *) return 1 ;; esac; }
+
 verdict() {
   local unreadable="$1" is_fork="$2" has_stub="$3" approve="$4" \
         has_dependabot="$5" has_manifest="$6" auto_merge="$7" checks="$8" \

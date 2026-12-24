@@ -443,11 +443,13 @@ v "Actions not allowed to approve is not drift behind an own gate" "$OWN_GATE" \
 v "…but the tests the gate waits for are still asked for" \
   "drift: no required check, so its own merge gate has no tests to wait for" \
   no false yes false yes yes true "—" yes
-gated=""
-for r in khglynn/gabby khglynn/gabby-two other/gabby khglynn/eachie; do
+gated=""; copies=""
+for r in khglynn/gabby khglynn/gabby-two other/gabby khglynn/google_workspace_mcp khglynn/eachie; do
   if own_gate "$r"; then gated="$gated $r"; fi
+  if upstream_copy "$r"; then copies="$copies $r"; fi
 done
-say "gabby is the one repo on the list" "$gated" " khglynn/gabby"
+say "gabby is the one repo with a gate of its own" "$gated" " khglynn/gabby"
+say "one copy of somebody else's project isn't marked as a fork" "$copies" " khglynn/google_workspace_mcp"
 # Behind an own gate only four of the inputs matter. If any other did, some four would have
 # two different answers and the second count would be higher.
 # shellcheck disable=SC2016  # awk's fields, not the shell's

@@ -332,6 +332,7 @@ print((datetime.datetime.now(datetime.timezone.utc)-d).days)" "$oldest")
   # lives there; it is a pure function of these nine strings so it can actually be tested.
   gated=no
   if own_gate "$R"; then gated=yes; fi
+  if upstream_copy "$R"; then is_fork=true; fi
   status=$(verdict "$unreadable" "$is_fork" "$has_stub" "$approve" \
                    "$has_dependabot" "$has_manifest" "$auto_merge" "$checks" "$gated")
 

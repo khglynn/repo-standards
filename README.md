@@ -467,7 +467,9 @@ was active went through and printed `remote: Bypassed rule violations for refs/h
 Six of the 39 repos are forks (`google_workspace_mcp`, `okta-mcp-server`,
 `trimmedia.github.io`, `awesome-mcp-servers`, `starter`, `patchwork`). Their dependency
 config is upstream's; overwriting it buys a merge conflict on every sync. The audit gives
-them their own status word so they never show up as drift to chase.
+them their own status word so they never show up as drift to chase. GitHub no longer marks
+`google_workspace_mcp` as a fork (seen 2026-12-24), so `upstream_copy()` in
+`bin/lib/verdict.sh` names it.
 
 **2026-09-11 — this workflow never pushes to a pull-request branch. `update-branch` was
 removed the same day it was written.**
