@@ -2,7 +2,7 @@
 # audit — one read-only picture of where every repo stands.
 #
 #   bin/audit [--owner khglynn] [--json | --digest] [--cap 300] [--skip-actions] [--skip-loops]
-#                 [--word-cap 150] [--pen-card-status FILE]
+#                 [--word-cap 150] [--pen-card-status FILE] [--repo-list REPO:PATH]
 #
 #   (no flag)       the markdown table: one row per repo, one status word at the end
 #   --digest        the weekly Slack block, in plain English, for a person
@@ -21,6 +21,13 @@
 #                   pen-card/status.json). The digest adds one note when last week's card
 #                   failed, when the job has gone quiet, or when the file is unreadable.
 #                   A missing file means the job is not installed: no note (2026-10-05).
+#   --repo-list REPO:PATH
+#                   the owner's own list of what each repo is, a Markdown file whose table
+#                   rows start with the repo's name in backticks. Any unarchived repo with no
+#                   row there is named in one note, and a list that can't be read says so
+#                   (2026-12-24: the last hand-kept list went seven months stale, 39 repos
+#                   short, because nothing compared it). Default for khglynn:
+#                   helper:tech-reference/repos.md. Any other owner: no list, no note.
 #
 # OPEN LOOPS (added 2026-09-22): open pull requests older than a week in any repo and the
 # one reason each is stuck; Dependabot updates queued to merge behind a failed check; branch
@@ -71,6 +78,7 @@ SKIP_ACTIONS=no
 SKIP_LOOPS=no
 WORD_CAP=150
 PEN_CARD_STATUS=""
+REPO_LIST=""
 STD_PATH="khglynn/repo-standards/.github/workflows/dependabot-automerge.yml"
 
 while [ $# -gt 0 ]; do
@@ -86,6 +94,9 @@ while [ $# -gt 0 ]; do
     --pen-card-status) PEN_CARD_STATUS="${2:-}"
                 [ -n "$PEN_CARD_STATUS" ] || { echo "--pen-card-status needs a file path" >&2; exit 1; }
                 shift 2 ;;
+    --repo-list) REPO_LIST="${2:-}"
+                case "$REPO_LIST" in ?*:?*) ;; *) echo "--repo-list needs REPO:PATH" >&2; exit 1 ;; esac
+                shift 2 ;;
     # The header block itself, not a hard-coded line range: bin/enroll's identical range
     # silently truncated its help mid-sentence the moment its header grew (2026-09-14).
     -h|--help) awk 'NR==1 {next} /^#/ {sub(/^# ?/, ""); print; next} {exit}' "${BASH_SOURCE[0]}"; exit 0 ;;
@@ -93,6 +104,8 @@ while [ $# -gt 0 ]; do
   esac
 done
 for t in gh jq python3; do command -v "$t" >/dev/null || { echo "missing tool: $t" >&2; exit 1; }; done
+
+if [ -z "$REPO_LIST" ] && [ "$OWNER" = "khglynn" ]; then REPO_LIST="helper:tech-reference/repos.md"; fi
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 SINCE="$(date +%Y-%m-01)"
@@ -172,6 +185,18 @@ dependabot_prs=$(gh api -X GET search/issues \
 
 TMP=$(mktemp -d); trap 'rm -rf "$TMP"' EXIT
 printf '%s\n' "$dependabot_prs" > "$TMP/prs.tsv"
+
+# The owner's list of what each repo is, for the renderer to compare with the repos above. A
+# read that fails leaves no file, and the renderer says the list went unread: a list nobody
+# could read must not look like a list with nothing missing.
+if [ -n "$REPO_LIST" ]; then
+  # Two steps, so a refused read is seen: in one pipe, base64 would turn it into an empty file.
+  if list=$(gh api "repos/$OWNER/${REPO_LIST%%:*}/contents/${REPO_LIST#*:}" --jq '.content' 2> "$TMP/repo-list.err"); then
+    base64 -d <<< "$list" > "$TMP/repo-list.md" || rm -f "$TMP/repo-list.md"
+  else
+    echo "repo list: could not be read: $(head -1 "$TMP/repo-list.err")" >&2
+  fi
+fi
 
 # --- the Actions pass: approve switch, minutes this billing month, workflow hygiene.
 # It runs ONCE for every repo, concurrently, before the loop below: one call per run, which
@@ -415,4 +440,5 @@ note=$(jq -r '.note // ""' "$TMP/scan.json")
 python3 "$HERE/bin/lib/render-audit.py" --mode "$MODE" --owner "$OWNER" \
         --since "$SINCE" --cap "$CAP" --method "$method" --note "$note" \
         --loops "$loops_arg" --word-cap "$WORD_CAP" \
+        ${REPO_LIST:+--repo-list "$TMP/repo-list.md"} \
         ${PEN_CARD_STATUS:+--pen-card-status "$PEN_CARD_STATUS"} < "$TMP/rows.jsonl"
