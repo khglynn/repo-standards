@@ -269,7 +269,7 @@ def render_table(rows, owner, since, cap, out, method="jobs", note="", today=Non
     if c["unreadable"]:
         summary += ", **%d unreadable**" % c["unreadable"]
     print(summary + ".", file=out)
-    list_note = repo_list_note(rows, repo_list)
+    list_note = repo_list_note(rows, repo_list, keep=len(rows))   # all of them: this is where the list gets fixed
     if list_note:
         print("⚠ " + list_note[len("Note: "):], file=out)
     print(file=out)
@@ -888,7 +888,7 @@ def unlisted(rows, path):
     return sorted((r["name"] for r in rows if r["name"].lower() not in listed), key=str.lower)
 
 
-def repo_list_note(rows, path):
+def repo_list_note(rows, path, keep=3):
     """The one note about the owner's list of repos (bin/audit --repo-list), or None: no list was
     asked for, or every repo is on it."""
     if not path:
@@ -897,7 +897,7 @@ def repo_list_note(rows, path):
     if missing is None:
         return "Note: the list of repos could not be read, so a missing one would not show."
     if missing:
-        return "Note: not on the repo list yet: %s." % _names(missing)
+        return "Note: not on the repo list yet: %s." % _names(missing, keep)
     return None
 
 

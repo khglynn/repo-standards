@@ -672,6 +672,24 @@ listed eachie list-maker > "$TMPWORK/list.md"
 say "the table says it too" "$(render --mode table --repo-list "$TMPWORK/list.md" < "$FIX" | grep -c 'not on the repo list yet: patchwork and ynai')" "1"
 say "and the JSON" "$(render --mode json --repo-list "$TMPWORK/list.md" < "$FIX" | jq -c .repo_list)" '{"checked":true,"missing":["patchwork","ynai"]}'
 cap_words "account-sized with a repo missing from the list" "$(render --mode digest --repo-list "$TMPWORK/list.md" < "$WIDE")"
+say "the table names every one, not three and a count" \
+    "$(render --mode table --repo-list "$TMPWORK/list.md" < "$WIDE" | grep 'not on the repo list yet' | grep -c ' more')" "0"
+
+# The read itself, lifted out of bin/audit: refused, it must leave no file (section 9c's fake gh, which answers the
+# way the real one does), and answered, the list must arrive whole.
+# shellcheck disable=SC2016  # matched as text, never expanded
+READ=$(sed -n '/^if \[ -n "\$REPO_LIST" \]; then$/,/^fi$/p' bin/audit)
+if [ -z "$READ" ]; then nope "could not find the repo-list read in bin/audit"; fi
+read_list() { mkdir -p "$TMPWORK/read"; rm -f "$TMPWORK/read/repo-list.md"
+  PATH="$1:$PATH" OWNER=khglynn REPO_LIST=a-repo:its/list.md TMP="$TMPWORK/read" bash -euo pipefail -c "$READ" 2>&1; }
+say "a refused read is said" "$(read_list "$STUB" | grep -c '^repo list: could not be read')" "1"
+say "…and leaves no file" "$([ -e "$TMPWORK/read/repo-list.md" ] && echo a file || echo none)" "none"
+mkdir -p "$TMPWORK/answers"
+# shellcheck disable=SC2016  # the $2 is the fake gh's own
+printf '#!/usr/bin/env bash\n[ "$2" = repos/khglynn/a-repo/contents/its/list.md ] && base64 < "%s"\n' "$TMPWORK/list.md" > "$TMPWORK/answers/gh"
+chmod +x "$TMPWORK/answers/gh"
+read_list "$TMPWORK/answers" > /dev/null
+say "an answered read is the list whole" "$(cmp "$TMPWORK/list.md" "$TMPWORK/read/repo-list.md" && echo same)" "same"
 
 # Say how many assertions ran. Twice today a commit message and a build-log line quoted a
 # count that was a guess and wrong (82 for 72, 135 for 131) — a number nobody can check is

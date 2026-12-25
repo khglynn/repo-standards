@@ -2,7 +2,7 @@
 # audit — one read-only picture of where every repo stands.
 #
 #   bin/audit [--owner khglynn] [--json | --digest] [--cap 300] [--skip-actions] [--skip-loops]
-#                 [--word-cap 150] [--pen-card-status FILE]
+#                 [--word-cap 150] [--pen-card-status FILE] [--repo-list REPO:PATH]
 #
 #   (no flag)       the markdown table: one row per repo, one status word at the end
 #   --digest        the weekly Slack block, in plain English, for a person
@@ -186,10 +186,6 @@ dependabot_prs=$(gh api -X GET search/issues \
 TMP=$(mktemp -d); trap 'rm -rf "$TMP"' EXIT
 printf '%s\n' "$dependabot_prs" > "$TMP/prs.tsv"
 
-# --- the Actions pass: approve switch, minutes this billing month, workflow hygiene.
-# It runs ONCE for every repo, concurrently, before the loop below: one call per run, which
-# inside a serial bash loop is twenty minutes and more. See bin/lib/actions-scan.py for what
-# counts as a billed minute and why the billing endpoints are not called.
 # The owner's list of what each repo is, for the renderer to compare with the repos above. A
 # read that fails leaves no file, and the renderer says the list went unread: a list nobody
 # could read must not look like a list with nothing missing.
@@ -202,6 +198,10 @@ if [ -n "$REPO_LIST" ]; then
   fi
 fi
 
+# --- the Actions pass: approve switch, minutes this billing month, workflow hygiene.
+# It runs ONCE for every repo, concurrently, before the loop below: one call per run, which
+# inside a serial bash loop is twenty minutes and more. See bin/lib/actions-scan.py for what
+# counts as a billed minute and why the billing endpoints are not called.
 echo '{"repos":{}}' > "$TMP/scan.json"
 if [ "$SKIP_ACTIONS" = "no" ]; then
   echo "Measuring Actions usage since $SINCE (this is the slow part)…" >&2
