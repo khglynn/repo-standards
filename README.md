@@ -1,6 +1,7 @@
 # repo-standards
 
-**One place that decides how dependency updates work across all of Kevin's repos.**
+**One place that decides how dependency updates work across all of Kevin's repos.** That's all it
+covers: how a repo is laid out is kept elsewhere.
 
 Last verified: 2026-11-12 (the OSV check added that day; built and fixture-tested, not yet seen on a live Dependabot pull request). Before that, 2026-09-22 (open loops, and a failed-test watch that ships switched off).
 
@@ -358,6 +359,12 @@ last week's card could not be written, when the job has not reported for more th
 days, or when the file cannot be read. It adds nothing while the job is not installed (no
 file) or when the card worked. Without the note, a dead card job and a week with nothing to
 do would look the same.
+
+**Is there a repo nobody wrote down?** (since 2026-12-24) Kevin keeps one list of what each repo is,
+in his private `helper` repo (`tech-reference/repos.md`). The audit reads it and, when an unarchived
+repo has no row there, the digest adds one note: "Note: not on the repo list yet: some-repo." It says so when
+the list can't be read, and nothing when every repo is on it. `--repo-list REPO:PATH` points it at
+another list.
 
 **What has been left hanging?** (the open loops, since 2026-09-22) Agents open pull
 requests and nobody notices when they stall, so the digest now lists the loose ends, one

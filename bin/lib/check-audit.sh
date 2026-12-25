@@ -654,6 +654,25 @@ if grep -qF -- "(3 for security fixes only)" <<< "$WIDE_SEC"; then
   pass "the parenthetical survives the account-sized trim"
 else nope "the parenthetical was trimmed away at account size"; echo "$WIDE_SEC"; fail=1; fi
 
+echo "--- 11. a repo missing from the owner's list is named, and an unread list is never a clean one"
+# The last hand-kept list of repos went seven months stale because nothing compared it (2026-12-24).
+# shellcheck disable=SC2016  # the backticks are Markdown, not a command
+listed() { printf '| Repo | What |\n|---|---|\n'; for r in "$@"; do printf '| `%s` | words, and `another-name` |\n' "$r"; done; }
+note_of() { render --mode digest --repo-list "$TMPWORK/list.md" < "$FIX" | grep -i "repo list\|list of repos" || true; }
+listed eachie YNAI list-maker patchwork > "$TMPWORK/list.md"
+say "every repo listed (any case): no note" "$(note_of)" ""
+listed eachie list-maker > "$TMPWORK/list.md"
+say "two repos missing: both named" "$(note_of)" "Note: not on the repo list yet: patchwork and ynai."
+printf 'The repos are eachie, ynai, list-maker and patchwork.\n' > "$TMPWORK/list.md"
+say "a list with no rows is unread, not complete" "$(note_of)" "Note: the list of repos could not be read, so a missing one would not show."
+rm -f "$TMPWORK/list.md"
+say "no file is unread, not complete" "$(note_of)" "Note: the list of repos could not be read, so a missing one would not show."
+say "no list asked for: no note" "$(grep -ic 'repo list\|list of repos' <<< "$DIGEST" || true)" "0"
+listed eachie list-maker > "$TMPWORK/list.md"
+say "the table says it too" "$(render --mode table --repo-list "$TMPWORK/list.md" < "$FIX" | grep -c 'not on the repo list yet: patchwork and ynai')" "1"
+say "and the JSON" "$(render --mode json --repo-list "$TMPWORK/list.md" < "$FIX" | jq -c .repo_list)" '{"checked":true,"missing":["patchwork","ynai"]}'
+cap_words "account-sized with a repo missing from the list" "$(render --mode digest --repo-list "$TMPWORK/list.md" < "$WIDE")"
+
 # Say how many assertions ran. Twice today a commit message and a build-log line quoted a
 # count that was a guess and wrong (82 for 72, 135 for 131) — a number nobody can check is
 # exactly what this suite exists to object to, so the suite states its own.

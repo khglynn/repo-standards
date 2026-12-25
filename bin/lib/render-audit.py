@@ -24,6 +24,7 @@ import argparse
 import calendar
 import datetime as dt
 import json
+import re
 import sys
 
 ALLOWANCE = 3000  # standard Linux minutes a month on GitHub's own machines, private repos
@@ -250,7 +251,7 @@ def parsers_used(rows):
 
 # ------------------------------------------------------------------ the table
 def render_table(rows, owner, since, cap, out, method="jobs", note="", today=None,
-                 loops=None):
+                 loops=None, repo_list=None):
     c = counts(rows)
     m = minutes_picture(rows, since, method, today)
     print("# Repo standards audit — %s" % m["today"].isoformat(), file=out)
@@ -268,6 +269,9 @@ def render_table(rows, owner, since, cap, out, method="jobs", note="", today=Non
     if c["unreadable"]:
         summary += ", **%d unreadable**" % c["unreadable"]
     print(summary + ".", file=out)
+    list_note = repo_list_note(rows, repo_list)
+    if list_note:
+        print("⚠ " + list_note[len("Note: "):], file=out)
     print(file=out)
     print("| repo | vis | last push | manifest | dependabot.yml | stub | auto-merge | "
           "approve | required checks | open bot PRs | mins (est) | status |", file=out)
@@ -869,8 +873,36 @@ def pen_card_note(path, today):
     return None
 
 
+def unlisted(rows, path):
+    """The repos in `rows` with no row of their own in the owner's list, or None when the list
+    can't be read (missing, not text, or no rows in it: a list whose shape changed must not
+    read as a list that is complete). A row is a table line whose first cell is the repo's
+    name in backticks. GitHub's names don't tell case apart, so neither does this."""
+    try:
+        with open(path, encoding="utf-8") as f:
+            listed = {m.group(1).lower() for m in re.finditer(r"^\| *`([^`]+)` *\|", f.read(), re.M)}
+    except (OSError, UnicodeDecodeError):
+        return None
+    if not listed:
+        return None
+    return sorted((r["name"] for r in rows if r["name"].lower() not in listed), key=str.lower)
+
+
+def repo_list_note(rows, path):
+    """The one note about the owner's list of repos (bin/audit --repo-list), or None: no list was
+    asked for, or every repo is on it."""
+    if not path:
+        return None
+    missing = unlisted(rows, path)
+    if missing is None:
+        return "Note: the list of repos could not be read, so a missing one would not show."
+    if missing:
+        return "Note: not on the repo list yet: %s." % _names(missing)
+    return None
+
+
 def render_digest(rows, owner, since, cap, out, method="jobs", note="", today=None,
-                  loops=None, word_cap=WORD_CAP, pen_card_status=None):
+                  loops=None, word_cap=WORD_CAP, pen_card_status=None, repo_list=None):
     c = counts(rows)
     loops = loops if loops is not None else {"state": "absent"}
     m = minutes_picture(rows, since, method, today)
@@ -1045,6 +1077,9 @@ def render_digest(rows, owner, since, cap, out, method="jobs", note="", today=No
     card_note = pen_card_note(pen_card_status, m["today"])
     if card_note:
         tail.append(card_note)
+    list_note = repo_list_note(rows, repo_list)
+    if list_note:
+        tail.append(list_note)
     loop_lines = loop_items(loops) if loops.get("state") == "ok" else []
 
     # ---- the one thing worth doing
@@ -1144,6 +1179,9 @@ def main():
                     help="repo-standards-audit's pen-card/status.json. The digest adds a "
                          "note when last week's card failed, the job stopped reporting, or "
                          "the file is unreadable; a missing file adds nothing")
+    ap.add_argument("--repo-list", default=None,
+                    help="the owner's list of repos, a Markdown file. A repo with no row in it "
+                         "is named in one note; a file that can't be read says so")
     ap.add_argument("--today", default=None,
                     help="pin the run date (YYYY-MM-DD) instead of using the clock. The "
                          "projection divides by days elapsed, so fixtures tuned against "
@@ -1174,15 +1212,17 @@ def main():
                                   "loops": loops.get("loops") if loops.get("state") == "ok" else None,
                                   "measured": loops.get("measured"),
                                   "errors": loops.get("errors") or []},
+                   "repo_list": {"checked": bool(args.repo_list) and unlisted(rows, args.repo_list) is not None,
+                                 "missing": unlisted(rows, args.repo_list) if args.repo_list else None},
                    "repos": rows}, sys.stdout, indent=2, sort_keys=True)
         print()
     elif args.mode == "digest":
         render_digest(rows, args.owner, args.since, args.cap, sys.stdout,
                       args.method, args.note, today, loops, args.word_cap,
-                      args.pen_card_status)
+                      args.pen_card_status, args.repo_list)
     else:
         render_table(rows, args.owner, args.since, args.cap, sys.stdout,
-                     args.method, args.note, today, loops)
+                     args.method, args.note, today, loops, args.repo_list)
 
 
 if __name__ == "__main__":
