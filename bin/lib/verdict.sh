@@ -35,6 +35,13 @@ own_gate() { case "$1" in khglynn/gabby) return 0 ;; *) return 1 ;; esac; }
 # treats it as one.
 upstream_copy() { case "$1" in khglynn/google_workspace_mcp) return 0 ;; *) return 1 ;; esac; }
 
+# stub_blocked <visibility> <the stub's text> — true for a pointer GitHub won't start.
+#
+# Since 2026-12-02 GitHub refuses `pull_request_target` runs in public repos, and the stubs
+# written before 2026-12-26 use it. Four repos read "enrolled" here for three weeks while
+# nothing in them could merge. In a private repo the old trigger still works.
+stub_blocked() { [ "$1" = "PUBLIC" ] && grep -qE '^[^#]*pull_request_target' <<< "$2"; }
+
 verdict() {
   local unreadable="$1" is_fork="$2" has_stub="$3" approve="$4" \
         has_dependabot="$5" has_manifest="$6" auto_merge="$7" checks="$8" \
@@ -57,6 +64,9 @@ verdict() {
     else
       status="own gate: updates wait for this repo's own merge review, on purpose"
     fi
+  elif [ "$has_stub" = "blocked" ]; then
+    # First among the faults: until the pointer can start, no other setting matters.
+    status="drift: GitHub won't start its update merger (it uses pull_request_target, off in public repos since 2026-12-02)"
   elif { [ "$has_stub" = "yes" ] || [ "$has_stub" = "source" ]; } && [ "$approve" = "false" ]; then
     # The switch whose absence stranded three list-maker PRs on 2026-09-14: the shared
     # workflow's `gh pr review --approve` is refused outright, so in any repo with a

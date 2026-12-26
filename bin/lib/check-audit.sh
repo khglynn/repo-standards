@@ -469,11 +469,21 @@ if grep -qF -- "gabby" <<< "$(render --mode digest <<< "$OG")"; then
   nope "the digest asks something of a repo behind its own gate"
 else pass "and the digest asks nothing of it"; fi
 
+# --- a pointer GitHub won't start: the old trigger, in a public repo only. Read off the real
+# template, whose own comments name the old trigger, so a loose match would call it blocked.
+NEW_STUB=$(cat templates/caller-stub.yml)
+OLD_STUB=$(sed 's/^  pull_request:$/  pull_request_target:/' templates/caller-stub.yml)
+blocked=""
+if stub_blocked PUBLIC "$OLD_STUB"; then blocked="$blocked old-public"; fi
+if stub_blocked PRIVATE "$OLD_STUB"; then blocked="$blocked old-private"; fi
+if stub_blocked PUBLIC "$NEW_STUB"; then blocked="$blocked new-public"; fi
+say "a pointer on pull_request_target is blocked in a public repo, and only there" "$blocked" " old-public"
+
 # --- and the FULL mapping, pinned as a checked-in fixture.
 # The first version of this asserted only the SET of words the rule can produce (`sort -u`),
 # which throws away which input produced which answer — and Codex proved that hole by
 # swapping two branches with the whole suite still green. The order of an if/elif chain is
-# its logic, so all 1,440 input -> output lines are pinned. Regenerate deliberately with
+# its logic, so all 1,728 input -> output lines are pinned. Regenerate deliberately with
 # `bin/lib/verdict-matrix.sh > bin/lib/fixtures/audit/verdict-matrix.txt`, READ the diff,
 # then commit it; a regenerated fixture nobody read is the same as no fixture at all.
 MATRIX=bin/lib/fixtures/audit/verdict-matrix.txt
@@ -492,7 +502,7 @@ fi
 # as data is how this very assertion first read "15 distinct status words" and "1441
 # combinations". Caught by running it, 2026-09-14.
 alphabet=$(grep -v '^#' "$MATRIX" | sed -n 's/.* -> //p' | sort -u | wc -l | tr -d ' ')
-say "the rule produces exactly 14 distinct status words" "$alphabet" "14"
+say "the rule produces exactly 15 distinct status words" "$alphabet" "15"
 if grep -qF "merge rules but no dependabot.yml" "$MATRIX"; then
   nope "the retired 'merge rules but no dependabot.yml' verdict is reachable again"; fail=1
 else

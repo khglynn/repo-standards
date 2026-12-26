@@ -2,9 +2,9 @@
 # Prove the two copies of the classification rule still agree, and that the trailer parser
 # reproduces fetch-metadata's COMPUTED update-type.
 #
-# WHY TWO COPIES EXIST AT ALL: the shared workflow never checks out any code (that is what
-# makes `pull_request_target` safe), so it cannot read a shared .jq file — the program has
-# to be inline. bin/classify-pr therefore carries a second copy. Duplication that cannot be
+# WHY TWO COPIES EXIST AT ALL: the shared workflow never checks out any code (it can write,
+# so it must not run a pull request's), and so cannot read a shared .jq file — the program
+# has to be inline. bin/classify-pr therefore carries a second copy. Duplication that cannot be
 # removed has to be policed instead, which is this script's whole job. Run by CI.
 #
 # Written 2026-09-11, after a review found bin/classify-pr predicting `dependabot-needs-

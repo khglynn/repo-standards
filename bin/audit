@@ -306,6 +306,7 @@ while IFS=$'\t' read -r name visibility pushed_at default_branch is_fork; do
       else
         stub_broad=false
       fi
+      if stub_blocked "$visibility" "$content"; then has_stub=blocked; fi
       break
     fi
     if grep -q 'workflow_call:' <<< "$content"; then has_stub=source; break; fi
