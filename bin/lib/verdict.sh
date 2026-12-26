@@ -39,8 +39,11 @@ upstream_copy() { case "$1" in khglynn/google_workspace_mcp) return 0 ;; *) retu
 #
 # Since 2026-12-02 GitHub refuses `pull_request_target` runs in public repos, and the stubs
 # written before 2026-12-26 use it. Four repos read "enrolled" here for three weeks while
-# nothing in them could merge. In a private repo the old trigger still works.
-stub_blocked() { [ "$1" = "PUBLIC" ] && grep -qE '^[^#]*pull_request_target' <<< "$2"; }
+# nothing in them could merge. In a private repo the old trigger still works. Both spellings
+# of the visibility: bin/audit reads it from GraphQL, bin/enroll from REST.
+stub_blocked() {
+  case "$1" in PUBLIC|public) grep -qE '^[^#]*pull_request_target' <<< "$2" ;; *) return 1 ;; esac
+}
 
 verdict() {
   local unreadable="$1" is_fork="$2" has_stub="$3" approve="$4" \

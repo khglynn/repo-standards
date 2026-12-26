@@ -678,9 +678,10 @@ around it. The `own gate` status is for that.
 
 **2026-12-26 — the stubs run on `pull_request`, not `pull_request_target`.** From 2026-12-02
 [GitHub refuses to start](https://github.blog/changelog/2026-11-02-pull_request_target-blocked-by-default-december-2)
-`pull_request_target` runs in public repos, so in this repo, list-maker, hevy-mcp and
-festival-navigator nothing merged itself for three weeks, and the audit went on calling them
-enrolled. (It says `drift` for that now.)
+`pull_request_target` runs in public repos, so nothing merged itself in list-maker, hevy-mcp
+or festival-navigator for three weeks, no update here got its label, and the audit went on
+calling all four enrolled. It says `drift` now for a public repo whose stub is on the old
+trigger; this repo's own stub is held by `check-templates.py` instead.
 
 The stubs used the old trigger because Dependabot's token is read-only on `pull_request`.
 That is only where it starts: the stub's `permissions:` block
@@ -695,10 +696,13 @@ trigger again: a setting per repo to keep, for an event GitHub is steering peopl
   shared jobs skip every pull request Dependabot didn't open. `check-templates.py` pins the
   trigger, the three permissions and that condition.
 - **The rules still come from `main`.** GitHub reads the stub from the pull request merged
-  into its base, but the stub calls the shared rules at `@main`, so a pull request in this
-  repo can't try out its own version of them.
+  into its base, but the stub calls the shared rules at `@main`, so a pull request here that
+  changes only the rules still runs the ones on `main`.
 - **One thing it no longer sees:** a pull request that conflicts with its base starts no
-  `pull_request` run. It can't merge either, and Dependabot's rebase starts one.
+  `pull_request` run until its next push. It can't merge while it conflicts. The gap left is
+  a queued update whose new head conflicts, passes a CI that also runs on `push`, and then
+  stops conflicting because `main` moved: that head could merge unchecked. Dependabot
+  rebases a conflicted branch itself, which starts a run, so this should be very rare.
 - **Private repos keep the stub they have.** The old trigger still works there. New
   enrolments get the new one, public or private.
 

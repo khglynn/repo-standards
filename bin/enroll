@@ -633,10 +633,10 @@ fi
 # invisible to anyone reading the body rather than the diff. A repo with `merge-minor:
 # false` because a minor broke production would have had it turned back on.
 #
-# The trade: if the stub TEMPLATE itself ever changes (a new trigger type, say), enroll no
-# longer propagates it to already-pointing repos. That is the right way round — a missed
-# template refresh is visible and harmless; a reverted exception is neither. To force a
-# refresh, delete the repo's stub and re-run.
+# The trade: if the stub TEMPLATE itself ever changes, enroll no longer propagates it to
+# already-pointing repos. That is the right way round: a missed refresh can be said out loud
+# (the trigger is, below; the audit calls it drift too), a reverted exception goes unseen. To
+# force a refresh, delete the repo's stub and re-run.
 stub="$CLONE/.github/workflows/dependabot-automerge.yml"
 if [ -f "$stub" ] && grep -q "$STD_REPO/.github/workflows/dependabot-automerge.yml" "$stub"; then
   if grep -qE '^[[:space:]]*with:' "$stub"; then
@@ -644,6 +644,10 @@ if [ -f "$stub" ] && grep -q "$STD_REPO/.github/workflows/dependabot-automerge.y
     sed -n '/^[[:space:]]*with:/,/^[[:space:]]*$/p' "$stub" | sed 's/^/        /'
   else
     say "   automerge stub: left alone — already points at the shared rules"
+  fi
+  if stub_blocked "$VISIBILITY" "$(cat "$stub")"; then
+    say "   ⚠ but it runs on pull_request_target, which GitHub won't start in a public repo, so"
+    say "     nothing merges. Change that word to pull_request in it, or delete it and re-run."
   fi
 else
   if [ -f "$stub" ]; then

@@ -47,17 +47,21 @@ def check_stub(path: pathlib.Path) -> None:
     extra = sorted(set(perms) - {"contents", "pull-requests", "issues"})
     check(not extra, f"{name}: grants more than the default workflow uses: {extra}")
     # One job, and it runs the shared rules as they stand on main, never a copy from the PR.
+    # Only `uses` and `with`: a `permissions:` on the job would override the block above, and
+    # an `if:` or `secrets:` would change who it runs for or what it carries.
     jobs = doc.get("jobs", {})
-    check(list(jobs) == ["automerge"] and "steps" not in jobs.get("automerge", {}),
-          f"{name}: must hold the one `automerge` job and no steps of its own")
+    check(list(jobs) == ["automerge"] and set(jobs.get("automerge", {})) <= {"uses", "with"},
+          f"{name}: must hold the one `automerge` job, with nothing but `uses` and `with`")
     uses = jobs.get("automerge", {}).get("uses", "")
     check(uses == "khglynn/repo-standards/.github/workflows/dependabot-automerge.yml@main",
           f"{name}: no longer points at the shared workflow on main (got {uses!r})")
     print(f"{name}: checked")
 
 
-def check_recipe_lines() -> None:
+def check_template_defaults() -> None:
     text = (ROOT / "templates" / "caller-stub.yml").read_text()
+    check("with" not in yaml.safe_load(text)["jobs"]["automerge"],
+          "caller-stub.yml: carries an exception (`with:`), which every new repo would inherit")
     for recipe in ("# checks: read", "# statuses: read", "watch-minutes:"):
         check(recipe in text, f"caller-stub.yml: lost the commented recipe line `{recipe}`")
 
@@ -66,15 +70,16 @@ def check_dependabot_only() -> None:
     """Every job in the shared workflow skips a pull request Dependabot didn't open.
 
     The PR's author, not `github.actor`: the actor is whoever pushed or reopened last, so it
-    can read dependabot[bot] on somebody else's pull request. And joined with `&&` only, so
-    no other clause can let one through.
+    can read dependabot[bot] on somebody else's pull request. And plain clauses joined with
+    `&&` only, so no other clause can let one through.
     """
     path = ROOT / ".github" / "workflows" / "dependabot-automerge.yml"
     jobs = yaml.safe_load(path.read_text())["jobs"]
     for job_id, job in jobs.items():
         cond = " ".join(str(job.get("if", "")).split())
         clauses = [c.strip() for c in cond.split("&&")]
-        check("github.event.pull_request.user.login == 'dependabot[bot]'" in clauses and "||" not in cond,
+        check("github.event.pull_request.user.login == 'dependabot[bot]'" in clauses
+              and "||" not in cond and "(" not in cond,
               f"{path.name}: job `{job_id}` can run on a PR Dependabot didn't open (if: {cond!r})")
     print(f"{path.name}: checked that {len(jobs)} jobs act only on Dependabot's own pull requests")
 
@@ -109,7 +114,7 @@ def check_dependabot_fragments() -> None:
 def main() -> int:
     check_stub(ROOT / "templates" / "caller-stub.yml")
     check_stub(ROOT / ".github" / "workflows" / "dependabot-automerge-self.yml")
-    check_recipe_lines()
+    check_template_defaults()
     check_dependabot_only()
     check_dependabot_fragments()
     if FAILURES:

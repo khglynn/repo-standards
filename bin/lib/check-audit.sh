@@ -475,9 +475,13 @@ NEW_STUB=$(cat templates/caller-stub.yml)
 OLD_STUB=$(sed 's/^  pull_request:$/  pull_request_target:/' templates/caller-stub.yml)
 blocked=""
 if stub_blocked PUBLIC "$OLD_STUB"; then blocked="$blocked old-public"; fi
+if stub_blocked public "$OLD_STUB"; then blocked="$blocked old-public-rest"; fi
 if stub_blocked PRIVATE "$OLD_STUB"; then blocked="$blocked old-private"; fi
 if stub_blocked PUBLIC "$NEW_STUB"; then blocked="$blocked new-public"; fi
-say "a pointer on pull_request_target is blocked in a public repo, and only there" "$blocked" " old-public"
+say "a pointer on pull_request_target is blocked in a public repo, and only there" "$blocked" " old-public old-public-rest"
+# shellcheck disable=SC2016  # the audit's own line, looked for as written
+say "…and the audit asks that of every pointer it reads" \
+    "$(grep -cF 'if stub_blocked "$visibility" "$content"; then has_stub=blocked; fi' bin/audit)" "1"
 
 # --- and the FULL mapping, pinned as a checked-in fixture.
 # The first version of this asserted only the SET of words the rule can produce (`sort -u`),
