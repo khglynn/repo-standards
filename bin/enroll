@@ -638,6 +638,7 @@ fi
 # (the trigger is, below; the audit calls it drift too), a reverted exception goes unseen. To
 # force a refresh, delete the repo's stub and re-run.
 stub="$CLONE/.github/workflows/dependabot-automerge.yml"
+stub_wont_start=false
 if [ -f "$stub" ] && grep -q "$STD_REPO/.github/workflows/dependabot-automerge.yml" "$stub"; then
   if grep -qE '^[[:space:]]*with:' "$stub"; then
     say "   automerge stub: LEFT ALONE — it already points at the shared rules and carries a carved exception:"
@@ -646,6 +647,7 @@ if [ -f "$stub" ] && grep -q "$STD_REPO/.github/workflows/dependabot-automerge.y
     say "   automerge stub: left alone — already points at the shared rules"
   fi
   if stub_blocked "$VISIBILITY" "$(cat "$stub")"; then
+    stub_wont_start=true
     say "   ⚠ but it runs on pull_request_target, which GitHub won't start in a public repo, so"
     say "     nothing merges. Change that word to pull_request in it, or delete it and re-run."
   fi
@@ -661,7 +663,11 @@ fi
 
 # --- did anything actually change?
 if [ -z "$(git -C "$CLONE" status --porcelain)" ]; then
-  say "   no file changes needed — this repo's files are already correct."
+  if $stub_wont_start; then
+    say "   no file changes made, but the automerge stub needs the one above."
+  else
+    say "   no file changes needed — this repo's files are already correct."
+  fi
   PR_URL="(none needed)"
 else
   [ -n "$FILES_PROPOSED" ] || FILES_PROPOSED=" .github/workflows/dependabot-automerge.yml"
@@ -944,6 +950,6 @@ if $DRY_RUN; then
   echo " YOUR MOVE: nothing — this was a dry run. Re-run without --dry-run to do it."
 else
   echo " YOUR MOVE: review and merge the pull request above. Nothing takes effect until"
-  echo " it lands on $DEFAULT_BRANCH — GitHub only runs a workflow that is already on"
-  echo " the default branch."
+  echo " it lands on $DEFAULT_BRANCH: a Dependabot pull request gets the stub from the"
+  echo " branch it wants to merge into."
 fi

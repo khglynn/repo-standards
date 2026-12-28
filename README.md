@@ -706,6 +706,11 @@ trigger again: a setting per repo to keep, for an event GitHub is steering peopl
 - **Private repos keep the stub they have.** The old trigger still works there. New
   enrolments get the new one, public or private.
 
+**⚠ Still unverified (2026-12-28): approving and merging on the new trigger.** Seen in all four
+repos: the run starts, and skips a pull request Dependabot didn't open. Not seen yet: a real
+Dependabot update getting its raised token and merging itself. The first green patch or minor
+update in list-maker, hevy-mcp or festival-navigator settles it.
+
 ---
 
 ## What is in here
