@@ -142,7 +142,7 @@ for name in ("Approve and enable auto-merge", "Note (and optionally nudge) a PR 
           f"'{name}' waits for the scan to say clear",
           f"'{name}' no longer waits for the scan: {cond}")
 check(all("actions/checkout" not in str(s.get("uses", "")) for s in steps),
-      "still no checkout step anywhere", "a checkout step appeared in a pull_request_target workflow")
+      "still no checkout step anywhere", "a checkout step appeared in a workflow that can write")
 run = osv["run"]
 check('env -i PATH="$PATH" HOME="$HOME"' in run,
       "the scanner runs with an empty environment (no write token in it)", "the scanner lost its empty environment")

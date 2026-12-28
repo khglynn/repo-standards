@@ -2,17 +2,18 @@
 # other repo, because .github/workflows/dependabot-automerge.yml here is the shared
 # definition itself — the standards repo eats its own cooking without overwriting it.
 #
-#
-# Why `pull_request_target` and not `pull_request`: Dependabot's PRs run with a read-only
-# token and no access to secrets, so a `pull_request` workflow could not approve or merge
-# anything. `pull_request_target` runs in the BASE repo's context with write permission.
-# That is only safe because the called workflow never checks out the pull request's code —
-# do not add a checkout step to either file.
+# Why `pull_request`, and never `pull_request_target`: since 2026-12-02 GitHub refuses to start
+# a `pull_request_target` run in a public repo, so on that trigger this file does nothing. On
+# `pull_request`, Dependabot's own PRs get a read-only token that the `permissions:` block
+# below raises, which is all the shared rules need. A PR from a stranger's fork stays
+# read-only whatever this file (or their edited copy of it) asks for.
+# For a Dependabot PR this job can write, so neither file may ever check out or run the pull
+# request's code: do not add a checkout step to either one.
 
 name: dependabot-automerge
 
 on:
-  pull_request_target:
+  pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
 
 permissions:

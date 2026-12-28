@@ -199,8 +199,8 @@ GitHub Actions (since 2026-11-15): only a workflow run can pass it, on GitHub's 
 own, so a bot or agent with write access can't pass it by posting a status of the same name. An
 `--external-check` stays open to any reporter (see the comment in `bin/enroll`).
 
-Then **you merge the pull request.** Nothing takes effect before that: GitHub will only run
-a workflow that is already on the default branch.
+Then **you merge the pull request.** Nothing takes effect before that: a Dependabot pull
+request gets the stub from the default branch it wants to merge into.
 
 Running `enroll` twice does nothing the second time — including leaving any exception you
 carved into the stub exactly where you put it. Re-running it across every repo is the
@@ -422,7 +422,7 @@ anything, and on a quiet week it is three lines rather than a report about nothi
 |---|---|
 | `manifest` | This repo has something Dependabot could keep current — an app dependency file, or just GitHub Actions workflows (an action is a dependency too, and nobody updates those by hand) |
 | `dependabot.yml` | The per-repo file that asks for "there's a newer version" pull requests |
-| `stub` | `yes` = points at the shared merge rules here. `source` = this repo IS the rules. `inline` = a stale private copy, which is the drift this system exists to end |
+| `stub` | `yes` = points at the shared merge rules here. `source` = this repo IS the rules. `inline` = a stale private copy, which is the drift this system exists to end. `blocked` = a public repo whose stub still runs on `pull_request_target`, which GitHub won't start there: change that word to `pull_request` |
 | `auto-merge` | The repo setting that lets a pull request merge itself once its checks pass |
 | `approve` | The repo setting "Allow GitHub Actions to create and approve pull requests". **With it off, the shared workflow's approval is refused** and every update pull request queues behind a review that can never arrive. It cost three list-maker pull requests on 2026-09-14; an enrolled repo without it is now drift, not a warning |
 | `required checks` | The check that has to be green before anything merges. No check means nothing auto-merges at all, on purpose |
@@ -675,6 +675,41 @@ computer needs no change here. The allowance itself is money, $18 a month; 3,000
 buys in standard Linux minutes. The same message told Kevin to finish setting up a repo that
 merges only through a review of its own, by turning on the switch that would let updates
 around it. The `own gate` status is for that.
+
+**2026-12-26 — the stubs run on `pull_request`, not `pull_request_target`.** From 2026-12-02
+[GitHub refuses to start](https://github.blog/changelog/2026-11-02-pull_request_target-blocked-by-default-december-2)
+`pull_request_target` runs in public repos, so nothing merged itself in list-maker, hevy-mcp
+or festival-navigator for three weeks, no update here got its label, and the audit went on
+calling all four enrolled. It says `drift` now for a public repo whose stub is on the old
+trigger; this repo's own stub is held by `check-templates.py` instead.
+
+The stubs used the old trigger because Dependabot's token is read-only on `pull_request`.
+That is only where it starts: the stub's `permissions:` block
+[raises it](https://docs.github.com/en/code-security/dependabot/troubleshooting-dependabot/troubleshooting-dependabot-on-github-actions),
+and GitHub's own
+[auto-merge example](https://docs.github.com/en/code-security/dependabot/working-with-dependabot/automating-dependabot-with-github-actions)
+does exactly this. The other way out was an Actions policy in each repo that allows the old
+trigger again: a setting per repo to keep, for an event GitHub is steering people off.
+
+- **A stranger's pull request can't merge anything.** It comes from a fork, so its token is
+  read-only whatever the file asks for, their own edited copy of the stub included, and the
+  shared jobs skip every pull request Dependabot didn't open. `check-templates.py` pins the
+  trigger, the three permissions and that condition.
+- **The rules still come from `main`.** GitHub reads the stub from the pull request merged
+  into its base, but the stub calls the shared rules at `@main`, so a pull request here that
+  changes only the rules still runs the ones on `main`.
+- **One thing it no longer sees:** a pull request that conflicts with its base starts no
+  `pull_request` run until its next push. It can't merge while it conflicts. The gap left is
+  a queued update whose new head conflicts, passes a CI that also runs on `push`, and then
+  stops conflicting because `main` moved: that head could merge unchecked. Dependabot
+  rebases a conflicted branch itself, which starts a run, so this should be very rare.
+- **Private repos keep the stub they have.** The old trigger still works there. New
+  enrolments get the new one, public or private.
+
+**⚠ Still unverified (2026-12-28): approving and merging on the new trigger.** Seen in all four
+repos: the run starts, and skips a pull request Dependabot didn't open. Not seen yet: a real
+Dependabot update getting its raised token and merging itself. The first green patch or minor
+update in list-maker, hevy-mcp or festival-navigator settles it.
 
 ---
 

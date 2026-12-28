@@ -360,6 +360,78 @@ yes true unreadable ? no no false ci -> unknown: could not read this repo's file
 yes true unreadable ? no no false — -> unknown: could not read this repo's file list (API error or truncated tree)
 yes true unreadable ? no no ? ci -> unknown: could not read this repo's file list (API error or truncated tree)
 yes true unreadable ? no no ? — -> unknown: could not read this repo's file list (API error or truncated tree)
+yes true blocked true yes yes true ci -> unknown: could not read this repo's file list (API error or truncated tree)
+yes true blocked true yes yes true — -> unknown: could not read this repo's file list (API error or truncated tree)
+yes true blocked true yes yes false ci -> unknown: could not read this repo's file list (API error or truncated tree)
+yes true blocked true yes yes false — -> unknown: could not read this repo's file list (API error or truncated tree)
+yes true blocked true yes yes ? ci -> unknown: could not read this repo's file list (API error or truncated tree)
+yes true blocked true yes yes ? — -> unknown: could not read this repo's file list (API error or truncated tree)
+yes true blocked true yes no true ci -> unknown: could not read this repo's file list (API error or truncated tree)
+yes true blocked true yes no true — -> unknown: could not read this repo's file list (API error or truncated tree)
+yes true blocked true yes no false ci -> unknown: could not read this repo's file list (API error or truncated tree)
+yes true blocked true yes no false — -> unknown: could not read this repo's file list (API error or truncated tree)
+yes true blocked true yes no ? ci -> unknown: could not read this repo's file list (API error or truncated tree)
+yes true blocked true yes no ? — -> unknown: could not read this repo's file list (API error or truncated tree)
+yes true blocked true no yes true ci -> unknown: could not read this repo's file list (API error or truncated tree)
+yes true blocked true no yes true — -> unknown: could not read this repo's file list (API error or truncated tree)
+yes true blocked true no yes false ci -> unknown: could not read this repo's file list (API error or truncated tree)
+yes true blocked true no yes false — -> unknown: could not read this repo's file list (API error or truncated tree)
+yes true blocked true no yes ? ci -> unknown: could not read this repo's file list (API error or truncated tree)
+yes true blocked true no yes ? — -> unknown: could not read this repo's file list (API error or truncated tree)
+yes true blocked true no no true ci -> unknown: could not read this repo's file list (API error or truncated tree)
+yes true blocked true no no true — -> unknown: could not read this repo's file list (API error or truncated tree)
+yes true blocked true no no false ci -> unknown: could not read this repo's file list (API error or truncated tree)
+yes true blocked true no no false — -> unknown: could not read this repo's file list (API error or truncated tree)
+yes true blocked true no no ? ci -> unknown: could not read this repo's file list (API error or truncated tree)
+yes true blocked true no no ? — -> unknown: could not read this repo's file list (API error or truncated tree)
+yes true blocked false yes yes true ci -> unknown: could not read this repo's file list (API error or truncated tree)
+yes true blocked false yes yes true — -> unknown: could not read this repo's file list (API error or truncated tree)
+yes true blocked false yes yes false ci -> unknown: could not read this repo's file list (API error or truncated tree)
+yes true blocked false yes yes false — -> unknown: could not read this repo's file list (API error or truncated tree)
+yes true blocked false yes yes ? ci -> unknown: could not read this repo's file list (API error or truncated tree)
+yes true blocked false yes yes ? — -> unknown: could not read this repo's file list (API error or truncated tree)
+yes true blocked false yes no true ci -> unknown: could not read this repo's file list (API error or truncated tree)
+yes true blocked false yes no true — -> unknown: could not read this repo's file list (API error or truncated tree)
+yes true blocked false yes no false ci -> unknown: could not read this repo's file list (API error or truncated tree)
+yes true blocked false yes no false — -> unknown: could not read this repo's file list (API error or truncated tree)
+yes true blocked false yes no ? ci -> unknown: could not read this repo's file list (API error or truncated tree)
+yes true blocked false yes no ? — -> unknown: could not read this repo's file list (API error or truncated tree)
+yes true blocked false no yes true ci -> unknown: could not read this repo's file list (API error or truncated tree)
+yes true blocked false no yes true — -> unknown: could not read this repo's file list (API error or truncated tree)
+yes true blocked false no yes false ci -> unknown: could not read this repo's file list (API error or truncated tree)
+yes true blocked false no yes false — -> unknown: could not read this repo's file list (API error or truncated tree)
+yes true blocked false no yes ? ci -> unknown: could not read this repo's file list (API error or truncated tree)
+yes true blocked false no yes ? — -> unknown: could not read this repo's file list (API error or truncated tree)
+yes true blocked false no no true ci -> unknown: could not read this repo's file list (API error or truncated tree)
+yes true blocked false no no true — -> unknown: could not read this repo's file list (API error or truncated tree)
+yes true blocked false no no false ci -> unknown: could not read this repo's file list (API error or truncated tree)
+yes true blocked false no no false — -> unknown: could not read this repo's file list (API error or truncated tree)
+yes true blocked false no no ? ci -> unknown: could not read this repo's file list (API error or truncated tree)
+yes true blocked false no no ? — -> unknown: could not read this repo's file list (API error or truncated tree)
+yes true blocked ? yes yes true ci -> unknown: could not read this repo's file list (API error or truncated tree)
+yes true blocked ? yes yes true — -> unknown: could not read this repo's file list (API error or truncated tree)
+yes true blocked ? yes yes false ci -> unknown: could not read this repo's file list (API error or truncated tree)
+yes true blocked ? yes yes false — -> unknown: could not read this repo's file list (API error or truncated tree)
+yes true blocked ? yes yes ? ci -> unknown: could not read this repo's file list (API error or truncated tree)
+yes true blocked ? yes yes ? — -> unknown: could not read this repo's file list (API error or truncated tree)
+yes true blocked ? yes no true ci -> unknown: could not read this repo's file list (API error or truncated tree)
+yes true blocked ? yes no true — -> unknown: could not read this repo's file list (API error or truncated tree)
+yes true blocked ? yes no false ci -> unknown: could not read this repo's file list (API error or truncated tree)
+yes true blocked ? yes no false — -> unknown: could not read this repo's file list (API error or truncated tree)
+yes true blocked ? yes no ? ci -> unknown: could not read this repo's file list (API error or truncated tree)
+yes true blocked ? yes no ? — -> unknown: could not read this repo's file list (API error or truncated tree)
+yes true blocked ? no yes true ci -> unknown: could not read this repo's file list (API error or truncated tree)
+yes true blocked ? no yes true — -> unknown: could not read this repo's file list (API error or truncated tree)
+yes true blocked ? no yes false ci -> unknown: could not read this repo's file list (API error or truncated tree)
+yes true blocked ? no yes false — -> unknown: could not read this repo's file list (API error or truncated tree)
+yes true blocked ? no yes ? ci -> unknown: could not read this repo's file list (API error or truncated tree)
+yes true blocked ? no yes ? — -> unknown: could not read this repo's file list (API error or truncated tree)
+yes true blocked ? no no true ci -> unknown: could not read this repo's file list (API error or truncated tree)
+yes true blocked ? no no true — -> unknown: could not read this repo's file list (API error or truncated tree)
+yes true blocked ? no no false ci -> unknown: could not read this repo's file list (API error or truncated tree)
+yes true blocked ? no no false — -> unknown: could not read this repo's file list (API error or truncated tree)
+yes true blocked ? no no ? ci -> unknown: could not read this repo's file list (API error or truncated tree)
+yes true blocked ? no no ? — -> unknown: could not read this repo's file list (API error or truncated tree)
 yes false yes true yes yes true ci -> unknown: could not read this repo's file list (API error or truncated tree)
 yes false yes true yes yes true — -> unknown: could not read this repo's file list (API error or truncated tree)
 yes false yes true yes yes false ci -> unknown: could not read this repo's file list (API error or truncated tree)
@@ -720,6 +792,78 @@ yes false unreadable ? no no false ci -> unknown: could not read this repo's fil
 yes false unreadable ? no no false — -> unknown: could not read this repo's file list (API error or truncated tree)
 yes false unreadable ? no no ? ci -> unknown: could not read this repo's file list (API error or truncated tree)
 yes false unreadable ? no no ? — -> unknown: could not read this repo's file list (API error or truncated tree)
+yes false blocked true yes yes true ci -> unknown: could not read this repo's file list (API error or truncated tree)
+yes false blocked true yes yes true — -> unknown: could not read this repo's file list (API error or truncated tree)
+yes false blocked true yes yes false ci -> unknown: could not read this repo's file list (API error or truncated tree)
+yes false blocked true yes yes false — -> unknown: could not read this repo's file list (API error or truncated tree)
+yes false blocked true yes yes ? ci -> unknown: could not read this repo's file list (API error or truncated tree)
+yes false blocked true yes yes ? — -> unknown: could not read this repo's file list (API error or truncated tree)
+yes false blocked true yes no true ci -> unknown: could not read this repo's file list (API error or truncated tree)
+yes false blocked true yes no true — -> unknown: could not read this repo's file list (API error or truncated tree)
+yes false blocked true yes no false ci -> unknown: could not read this repo's file list (API error or truncated tree)
+yes false blocked true yes no false — -> unknown: could not read this repo's file list (API error or truncated tree)
+yes false blocked true yes no ? ci -> unknown: could not read this repo's file list (API error or truncated tree)
+yes false blocked true yes no ? — -> unknown: could not read this repo's file list (API error or truncated tree)
+yes false blocked true no yes true ci -> unknown: could not read this repo's file list (API error or truncated tree)
+yes false blocked true no yes true — -> unknown: could not read this repo's file list (API error or truncated tree)
+yes false blocked true no yes false ci -> unknown: could not read this repo's file list (API error or truncated tree)
+yes false blocked true no yes false — -> unknown: could not read this repo's file list (API error or truncated tree)
+yes false blocked true no yes ? ci -> unknown: could not read this repo's file list (API error or truncated tree)
+yes false blocked true no yes ? — -> unknown: could not read this repo's file list (API error or truncated tree)
+yes false blocked true no no true ci -> unknown: could not read this repo's file list (API error or truncated tree)
+yes false blocked true no no true — -> unknown: could not read this repo's file list (API error or truncated tree)
+yes false blocked true no no false ci -> unknown: could not read this repo's file list (API error or truncated tree)
+yes false blocked true no no false — -> unknown: could not read this repo's file list (API error or truncated tree)
+yes false blocked true no no ? ci -> unknown: could not read this repo's file list (API error or truncated tree)
+yes false blocked true no no ? — -> unknown: could not read this repo's file list (API error or truncated tree)
+yes false blocked false yes yes true ci -> unknown: could not read this repo's file list (API error or truncated tree)
+yes false blocked false yes yes true — -> unknown: could not read this repo's file list (API error or truncated tree)
+yes false blocked false yes yes false ci -> unknown: could not read this repo's file list (API error or truncated tree)
+yes false blocked false yes yes false — -> unknown: could not read this repo's file list (API error or truncated tree)
+yes false blocked false yes yes ? ci -> unknown: could not read this repo's file list (API error or truncated tree)
+yes false blocked false yes yes ? — -> unknown: could not read this repo's file list (API error or truncated tree)
+yes false blocked false yes no true ci -> unknown: could not read this repo's file list (API error or truncated tree)
+yes false blocked false yes no true — -> unknown: could not read this repo's file list (API error or truncated tree)
+yes false blocked false yes no false ci -> unknown: could not read this repo's file list (API error or truncated tree)
+yes false blocked false yes no false — -> unknown: could not read this repo's file list (API error or truncated tree)
+yes false blocked false yes no ? ci -> unknown: could not read this repo's file list (API error or truncated tree)
+yes false blocked false yes no ? — -> unknown: could not read this repo's file list (API error or truncated tree)
+yes false blocked false no yes true ci -> unknown: could not read this repo's file list (API error or truncated tree)
+yes false blocked false no yes true — -> unknown: could not read this repo's file list (API error or truncated tree)
+yes false blocked false no yes false ci -> unknown: could not read this repo's file list (API error or truncated tree)
+yes false blocked false no yes false — -> unknown: could not read this repo's file list (API error or truncated tree)
+yes false blocked false no yes ? ci -> unknown: could not read this repo's file list (API error or truncated tree)
+yes false blocked false no yes ? — -> unknown: could not read this repo's file list (API error or truncated tree)
+yes false blocked false no no true ci -> unknown: could not read this repo's file list (API error or truncated tree)
+yes false blocked false no no true — -> unknown: could not read this repo's file list (API error or truncated tree)
+yes false blocked false no no false ci -> unknown: could not read this repo's file list (API error or truncated tree)
+yes false blocked false no no false — -> unknown: could not read this repo's file list (API error or truncated tree)
+yes false blocked false no no ? ci -> unknown: could not read this repo's file list (API error or truncated tree)
+yes false blocked false no no ? — -> unknown: could not read this repo's file list (API error or truncated tree)
+yes false blocked ? yes yes true ci -> unknown: could not read this repo's file list (API error or truncated tree)
+yes false blocked ? yes yes true — -> unknown: could not read this repo's file list (API error or truncated tree)
+yes false blocked ? yes yes false ci -> unknown: could not read this repo's file list (API error or truncated tree)
+yes false blocked ? yes yes false — -> unknown: could not read this repo's file list (API error or truncated tree)
+yes false blocked ? yes yes ? ci -> unknown: could not read this repo's file list (API error or truncated tree)
+yes false blocked ? yes yes ? — -> unknown: could not read this repo's file list (API error or truncated tree)
+yes false blocked ? yes no true ci -> unknown: could not read this repo's file list (API error or truncated tree)
+yes false blocked ? yes no true — -> unknown: could not read this repo's file list (API error or truncated tree)
+yes false blocked ? yes no false ci -> unknown: could not read this repo's file list (API error or truncated tree)
+yes false blocked ? yes no false — -> unknown: could not read this repo's file list (API error or truncated tree)
+yes false blocked ? yes no ? ci -> unknown: could not read this repo's file list (API error or truncated tree)
+yes false blocked ? yes no ? — -> unknown: could not read this repo's file list (API error or truncated tree)
+yes false blocked ? no yes true ci -> unknown: could not read this repo's file list (API error or truncated tree)
+yes false blocked ? no yes true — -> unknown: could not read this repo's file list (API error or truncated tree)
+yes false blocked ? no yes false ci -> unknown: could not read this repo's file list (API error or truncated tree)
+yes false blocked ? no yes false — -> unknown: could not read this repo's file list (API error or truncated tree)
+yes false blocked ? no yes ? ci -> unknown: could not read this repo's file list (API error or truncated tree)
+yes false blocked ? no yes ? — -> unknown: could not read this repo's file list (API error or truncated tree)
+yes false blocked ? no no true ci -> unknown: could not read this repo's file list (API error or truncated tree)
+yes false blocked ? no no true — -> unknown: could not read this repo's file list (API error or truncated tree)
+yes false blocked ? no no false ci -> unknown: could not read this repo's file list (API error or truncated tree)
+yes false blocked ? no no false — -> unknown: could not read this repo's file list (API error or truncated tree)
+yes false blocked ? no no ? ci -> unknown: could not read this repo's file list (API error or truncated tree)
+yes false blocked ? no no ? — -> unknown: could not read this repo's file list (API error or truncated tree)
 no true yes true yes yes true ci -> fork — upstream's config, leave it alone
 no true yes true yes yes true — -> fork — upstream's config, leave it alone
 no true yes true yes yes false ci -> fork — upstream's config, leave it alone
@@ -1080,6 +1224,78 @@ no true unreadable ? no no false ci -> fork — upstream's config, leave it alon
 no true unreadable ? no no false — -> fork — upstream's config, leave it alone
 no true unreadable ? no no ? ci -> fork — upstream's config, leave it alone
 no true unreadable ? no no ? — -> fork — upstream's config, leave it alone
+no true blocked true yes yes true ci -> fork — upstream's config, leave it alone
+no true blocked true yes yes true — -> fork — upstream's config, leave it alone
+no true blocked true yes yes false ci -> fork — upstream's config, leave it alone
+no true blocked true yes yes false — -> fork — upstream's config, leave it alone
+no true blocked true yes yes ? ci -> fork — upstream's config, leave it alone
+no true blocked true yes yes ? — -> fork — upstream's config, leave it alone
+no true blocked true yes no true ci -> fork — upstream's config, leave it alone
+no true blocked true yes no true — -> fork — upstream's config, leave it alone
+no true blocked true yes no false ci -> fork — upstream's config, leave it alone
+no true blocked true yes no false — -> fork — upstream's config, leave it alone
+no true blocked true yes no ? ci -> fork — upstream's config, leave it alone
+no true blocked true yes no ? — -> fork — upstream's config, leave it alone
+no true blocked true no yes true ci -> fork — upstream's config, leave it alone
+no true blocked true no yes true — -> fork — upstream's config, leave it alone
+no true blocked true no yes false ci -> fork — upstream's config, leave it alone
+no true blocked true no yes false — -> fork — upstream's config, leave it alone
+no true blocked true no yes ? ci -> fork — upstream's config, leave it alone
+no true blocked true no yes ? — -> fork — upstream's config, leave it alone
+no true blocked true no no true ci -> fork — upstream's config, leave it alone
+no true blocked true no no true — -> fork — upstream's config, leave it alone
+no true blocked true no no false ci -> fork — upstream's config, leave it alone
+no true blocked true no no false — -> fork — upstream's config, leave it alone
+no true blocked true no no ? ci -> fork — upstream's config, leave it alone
+no true blocked true no no ? — -> fork — upstream's config, leave it alone
+no true blocked false yes yes true ci -> fork — upstream's config, leave it alone
+no true blocked false yes yes true — -> fork — upstream's config, leave it alone
+no true blocked false yes yes false ci -> fork — upstream's config, leave it alone
+no true blocked false yes yes false — -> fork — upstream's config, leave it alone
+no true blocked false yes yes ? ci -> fork — upstream's config, leave it alone
+no true blocked false yes yes ? — -> fork — upstream's config, leave it alone
+no true blocked false yes no true ci -> fork — upstream's config, leave it alone
+no true blocked false yes no true — -> fork — upstream's config, leave it alone
+no true blocked false yes no false ci -> fork — upstream's config, leave it alone
+no true blocked false yes no false — -> fork — upstream's config, leave it alone
+no true blocked false yes no ? ci -> fork — upstream's config, leave it alone
+no true blocked false yes no ? — -> fork — upstream's config, leave it alone
+no true blocked false no yes true ci -> fork — upstream's config, leave it alone
+no true blocked false no yes true — -> fork — upstream's config, leave it alone
+no true blocked false no yes false ci -> fork — upstream's config, leave it alone
+no true blocked false no yes false — -> fork — upstream's config, leave it alone
+no true blocked false no yes ? ci -> fork — upstream's config, leave it alone
+no true blocked false no yes ? — -> fork — upstream's config, leave it alone
+no true blocked false no no true ci -> fork — upstream's config, leave it alone
+no true blocked false no no true — -> fork — upstream's config, leave it alone
+no true blocked false no no false ci -> fork — upstream's config, leave it alone
+no true blocked false no no false — -> fork — upstream's config, leave it alone
+no true blocked false no no ? ci -> fork — upstream's config, leave it alone
+no true blocked false no no ? — -> fork — upstream's config, leave it alone
+no true blocked ? yes yes true ci -> fork — upstream's config, leave it alone
+no true blocked ? yes yes true — -> fork — upstream's config, leave it alone
+no true blocked ? yes yes false ci -> fork — upstream's config, leave it alone
+no true blocked ? yes yes false — -> fork — upstream's config, leave it alone
+no true blocked ? yes yes ? ci -> fork — upstream's config, leave it alone
+no true blocked ? yes yes ? — -> fork — upstream's config, leave it alone
+no true blocked ? yes no true ci -> fork — upstream's config, leave it alone
+no true blocked ? yes no true — -> fork — upstream's config, leave it alone
+no true blocked ? yes no false ci -> fork — upstream's config, leave it alone
+no true blocked ? yes no false — -> fork — upstream's config, leave it alone
+no true blocked ? yes no ? ci -> fork — upstream's config, leave it alone
+no true blocked ? yes no ? — -> fork — upstream's config, leave it alone
+no true blocked ? no yes true ci -> fork — upstream's config, leave it alone
+no true blocked ? no yes true — -> fork — upstream's config, leave it alone
+no true blocked ? no yes false ci -> fork — upstream's config, leave it alone
+no true blocked ? no yes false — -> fork — upstream's config, leave it alone
+no true blocked ? no yes ? ci -> fork — upstream's config, leave it alone
+no true blocked ? no yes ? — -> fork — upstream's config, leave it alone
+no true blocked ? no no true ci -> fork — upstream's config, leave it alone
+no true blocked ? no no true — -> fork — upstream's config, leave it alone
+no true blocked ? no no false ci -> fork — upstream's config, leave it alone
+no true blocked ? no no false — -> fork — upstream's config, leave it alone
+no true blocked ? no no ? ci -> fork — upstream's config, leave it alone
+no true blocked ? no no ? — -> fork — upstream's config, leave it alone
 no false yes true yes yes true ci -> enrolled
 no false yes true yes yes true — -> drift: no required check, so nothing can safely auto-merge
 no false yes true yes yes false ci -> drift: repo setting 'allow auto-merge' is off
@@ -1440,3 +1656,75 @@ no false unreadable ? no no false ci -> unknown: could not read this repo's merg
 no false unreadable ? no no false — -> unknown: could not read this repo's merge-rules workflow
 no false unreadable ? no no ? ci -> unknown: could not read this repo's merge-rules workflow
 no false unreadable ? no no ? — -> unknown: could not read this repo's merge-rules workflow
+no false blocked true yes yes true ci -> drift: GitHub won't start its update merger (it uses pull_request_target, off in public repos since 2026-12-02)
+no false blocked true yes yes true — -> drift: GitHub won't start its update merger (it uses pull_request_target, off in public repos since 2026-12-02)
+no false blocked true yes yes false ci -> drift: GitHub won't start its update merger (it uses pull_request_target, off in public repos since 2026-12-02)
+no false blocked true yes yes false — -> drift: GitHub won't start its update merger (it uses pull_request_target, off in public repos since 2026-12-02)
+no false blocked true yes yes ? ci -> drift: GitHub won't start its update merger (it uses pull_request_target, off in public repos since 2026-12-02)
+no false blocked true yes yes ? — -> drift: GitHub won't start its update merger (it uses pull_request_target, off in public repos since 2026-12-02)
+no false blocked true yes no true ci -> drift: GitHub won't start its update merger (it uses pull_request_target, off in public repos since 2026-12-02)
+no false blocked true yes no true — -> drift: GitHub won't start its update merger (it uses pull_request_target, off in public repos since 2026-12-02)
+no false blocked true yes no false ci -> drift: GitHub won't start its update merger (it uses pull_request_target, off in public repos since 2026-12-02)
+no false blocked true yes no false — -> drift: GitHub won't start its update merger (it uses pull_request_target, off in public repos since 2026-12-02)
+no false blocked true yes no ? ci -> drift: GitHub won't start its update merger (it uses pull_request_target, off in public repos since 2026-12-02)
+no false blocked true yes no ? — -> drift: GitHub won't start its update merger (it uses pull_request_target, off in public repos since 2026-12-02)
+no false blocked true no yes true ci -> drift: GitHub won't start its update merger (it uses pull_request_target, off in public repos since 2026-12-02)
+no false blocked true no yes true — -> drift: GitHub won't start its update merger (it uses pull_request_target, off in public repos since 2026-12-02)
+no false blocked true no yes false ci -> drift: GitHub won't start its update merger (it uses pull_request_target, off in public repos since 2026-12-02)
+no false blocked true no yes false — -> drift: GitHub won't start its update merger (it uses pull_request_target, off in public repos since 2026-12-02)
+no false blocked true no yes ? ci -> drift: GitHub won't start its update merger (it uses pull_request_target, off in public repos since 2026-12-02)
+no false blocked true no yes ? — -> drift: GitHub won't start its update merger (it uses pull_request_target, off in public repos since 2026-12-02)
+no false blocked true no no true ci -> drift: GitHub won't start its update merger (it uses pull_request_target, off in public repos since 2026-12-02)
+no false blocked true no no true — -> drift: GitHub won't start its update merger (it uses pull_request_target, off in public repos since 2026-12-02)
+no false blocked true no no false ci -> drift: GitHub won't start its update merger (it uses pull_request_target, off in public repos since 2026-12-02)
+no false blocked true no no false — -> drift: GitHub won't start its update merger (it uses pull_request_target, off in public repos since 2026-12-02)
+no false blocked true no no ? ci -> drift: GitHub won't start its update merger (it uses pull_request_target, off in public repos since 2026-12-02)
+no false blocked true no no ? — -> drift: GitHub won't start its update merger (it uses pull_request_target, off in public repos since 2026-12-02)
+no false blocked false yes yes true ci -> drift: GitHub won't start its update merger (it uses pull_request_target, off in public repos since 2026-12-02)
+no false blocked false yes yes true — -> drift: GitHub won't start its update merger (it uses pull_request_target, off in public repos since 2026-12-02)
+no false blocked false yes yes false ci -> drift: GitHub won't start its update merger (it uses pull_request_target, off in public repos since 2026-12-02)
+no false blocked false yes yes false — -> drift: GitHub won't start its update merger (it uses pull_request_target, off in public repos since 2026-12-02)
+no false blocked false yes yes ? ci -> drift: GitHub won't start its update merger (it uses pull_request_target, off in public repos since 2026-12-02)
+no false blocked false yes yes ? — -> drift: GitHub won't start its update merger (it uses pull_request_target, off in public repos since 2026-12-02)
+no false blocked false yes no true ci -> drift: GitHub won't start its update merger (it uses pull_request_target, off in public repos since 2026-12-02)
+no false blocked false yes no true — -> drift: GitHub won't start its update merger (it uses pull_request_target, off in public repos since 2026-12-02)
+no false blocked false yes no false ci -> drift: GitHub won't start its update merger (it uses pull_request_target, off in public repos since 2026-12-02)
+no false blocked false yes no false — -> drift: GitHub won't start its update merger (it uses pull_request_target, off in public repos since 2026-12-02)
+no false blocked false yes no ? ci -> drift: GitHub won't start its update merger (it uses pull_request_target, off in public repos since 2026-12-02)
+no false blocked false yes no ? — -> drift: GitHub won't start its update merger (it uses pull_request_target, off in public repos since 2026-12-02)
+no false blocked false no yes true ci -> drift: GitHub won't start its update merger (it uses pull_request_target, off in public repos since 2026-12-02)
+no false blocked false no yes true — -> drift: GitHub won't start its update merger (it uses pull_request_target, off in public repos since 2026-12-02)
+no false blocked false no yes false ci -> drift: GitHub won't start its update merger (it uses pull_request_target, off in public repos since 2026-12-02)
+no false blocked false no yes false — -> drift: GitHub won't start its update merger (it uses pull_request_target, off in public repos since 2026-12-02)
+no false blocked false no yes ? ci -> drift: GitHub won't start its update merger (it uses pull_request_target, off in public repos since 2026-12-02)
+no false blocked false no yes ? — -> drift: GitHub won't start its update merger (it uses pull_request_target, off in public repos since 2026-12-02)
+no false blocked false no no true ci -> drift: GitHub won't start its update merger (it uses pull_request_target, off in public repos since 2026-12-02)
+no false blocked false no no true — -> drift: GitHub won't start its update merger (it uses pull_request_target, off in public repos since 2026-12-02)
+no false blocked false no no false ci -> drift: GitHub won't start its update merger (it uses pull_request_target, off in public repos since 2026-12-02)
+no false blocked false no no false — -> drift: GitHub won't start its update merger (it uses pull_request_target, off in public repos since 2026-12-02)
+no false blocked false no no ? ci -> drift: GitHub won't start its update merger (it uses pull_request_target, off in public repos since 2026-12-02)
+no false blocked false no no ? — -> drift: GitHub won't start its update merger (it uses pull_request_target, off in public repos since 2026-12-02)
+no false blocked ? yes yes true ci -> drift: GitHub won't start its update merger (it uses pull_request_target, off in public repos since 2026-12-02)
+no false blocked ? yes yes true — -> drift: GitHub won't start its update merger (it uses pull_request_target, off in public repos since 2026-12-02)
+no false blocked ? yes yes false ci -> drift: GitHub won't start its update merger (it uses pull_request_target, off in public repos since 2026-12-02)
+no false blocked ? yes yes false — -> drift: GitHub won't start its update merger (it uses pull_request_target, off in public repos since 2026-12-02)
+no false blocked ? yes yes ? ci -> drift: GitHub won't start its update merger (it uses pull_request_target, off in public repos since 2026-12-02)
+no false blocked ? yes yes ? — -> drift: GitHub won't start its update merger (it uses pull_request_target, off in public repos since 2026-12-02)
+no false blocked ? yes no true ci -> drift: GitHub won't start its update merger (it uses pull_request_target, off in public repos since 2026-12-02)
+no false blocked ? yes no true — -> drift: GitHub won't start its update merger (it uses pull_request_target, off in public repos since 2026-12-02)
+no false blocked ? yes no false ci -> drift: GitHub won't start its update merger (it uses pull_request_target, off in public repos since 2026-12-02)
+no false blocked ? yes no false — -> drift: GitHub won't start its update merger (it uses pull_request_target, off in public repos since 2026-12-02)
+no false blocked ? yes no ? ci -> drift: GitHub won't start its update merger (it uses pull_request_target, off in public repos since 2026-12-02)
+no false blocked ? yes no ? — -> drift: GitHub won't start its update merger (it uses pull_request_target, off in public repos since 2026-12-02)
+no false blocked ? no yes true ci -> drift: GitHub won't start its update merger (it uses pull_request_target, off in public repos since 2026-12-02)
+no false blocked ? no yes true — -> drift: GitHub won't start its update merger (it uses pull_request_target, off in public repos since 2026-12-02)
+no false blocked ? no yes false ci -> drift: GitHub won't start its update merger (it uses pull_request_target, off in public repos since 2026-12-02)
+no false blocked ? no yes false — -> drift: GitHub won't start its update merger (it uses pull_request_target, off in public repos since 2026-12-02)
+no false blocked ? no yes ? ci -> drift: GitHub won't start its update merger (it uses pull_request_target, off in public repos since 2026-12-02)
+no false blocked ? no yes ? — -> drift: GitHub won't start its update merger (it uses pull_request_target, off in public repos since 2026-12-02)
+no false blocked ? no no true ci -> drift: GitHub won't start its update merger (it uses pull_request_target, off in public repos since 2026-12-02)
+no false blocked ? no no true — -> drift: GitHub won't start its update merger (it uses pull_request_target, off in public repos since 2026-12-02)
+no false blocked ? no no false ci -> drift: GitHub won't start its update merger (it uses pull_request_target, off in public repos since 2026-12-02)
+no false blocked ? no no false — -> drift: GitHub won't start its update merger (it uses pull_request_target, off in public repos since 2026-12-02)
+no false blocked ? no no ? ci -> drift: GitHub won't start its update merger (it uses pull_request_target, off in public repos since 2026-12-02)
+no false blocked ? no no ? — -> drift: GitHub won't start its update merger (it uses pull_request_target, off in public repos since 2026-12-02)

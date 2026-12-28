@@ -14,11 +14,18 @@
 # This repo is public on purpose — a PRIVATE reusable workflow can only be called by
 # the owner's private repos, a public one can be called by all of them.
 #
-# SECURITY — why `pull_request_target` in the caller stub is safe here:
-# that trigger runs with WRITE permissions in the base repo's context, which would be
-# dangerous if it ever executed code from the pull request. THIS WORKFLOW NEVER CHECKS
-# OUT ANY CODE. It only reads pull-request metadata and calls the GitHub API.
-# Do not add `actions/checkout` to this file. Ever.
+# SECURITY — who can make this merge something. The stubs run on `pull_request`. (Until
+# 2026-12-26 it was `pull_request_target`, which GitHub has refused to start in public repos
+# since 2026-12-02: github.blog/changelog/2026-11-02-pull_request_target-blocked-by-default-december-2.
+# Private repos enrolled before then still use it, and there it still works.)
+#   Dependabot's PR — its token starts read-only and the stub's `permissions:` block raises
+#     it to write, the way GitHub's own Dependabot auto-merge example does.
+#   a stranger's PR — comes from a fork, so its token stays read-only whatever the stub
+#     asks for, and the stranger's edited copy of the stub gets no more. Both jobs below
+#     also skip every PR Dependabot didn't open (bin/lib/check-templates.py pins that).
+# A Dependabot PR's code is still somebody else's new release, and this job can write. So
+# THIS WORKFLOW NEVER CHECKS OUT ANY CODE: it reads pull-request metadata and calls the
+# GitHub API. Do not add `actions/checkout` to this file. Ever.
 #
 # THE ONE THING THAT MAKES THIS SAFE AT ALL: `gh pr merge --auto` merges IMMEDIATELY
 # when the branch has no required status check (cli/cli#13880, still open 2026-09-11) —
